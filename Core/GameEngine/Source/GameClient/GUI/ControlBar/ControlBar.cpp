@@ -3827,5 +3827,15 @@ void ControlBar::setFullViewportHeight()
 
 void ControlBar::setScaledViewportHeight()
 {
+	// Remaster @feature With a centered HUD the world shows on both sides of the control bar,
+	// so the tactical view must reach the bottom of the screen.
+	Coord2D layoutScale;
+	ICoord2D layoutOffset;
+	TheDisplay->getGuiLayoutTransform( DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, &layoutScale, &layoutOffset );
+	if (layoutOffset.x > 0)
+	{
+		TheTacticalView->setHeight(TheDisplay->getHeight());
+		return;
+	}
 	TheTacticalView->setHeight(TheDisplay->getHeight() * TheGlobalData->m_viewportHeightScale);
 }
