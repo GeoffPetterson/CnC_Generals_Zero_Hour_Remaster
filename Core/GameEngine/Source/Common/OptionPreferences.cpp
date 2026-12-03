@@ -981,3 +981,14 @@ Real OptionPreferences::getCameraMaxZoomOutScale() const
 	Real percent = (Real) atof(it->second.str());
 	return clamp(100.0f, percent, 400.0f) / 100.0f;
 }
+
+// Remaster @feature HudScaling = Centered keeps the original 4:3 shape of the HUD and menus on wide
+// screens and centers them. Stretched (the default) stretches them to the full screen width.
+Bool OptionPreferences::getHudScalingCentered() const
+{
+	OptionPreferences::const_iterator it = find("HudScaling");
+	if (it == end())
+		return FALSE;
+
+	return stricmp(it->second.str(), "Centered") == 0 || stricmp(it->second.str(), "Centred") == 0;
+}

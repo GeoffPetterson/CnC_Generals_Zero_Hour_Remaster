@@ -150,7 +150,10 @@ void W3DGadgetHorizontalSliderImageDraw( GameWindow *window,
 
 	SliderData *s = (SliderData *)window->winGetUserData();
 
-	Real xMulti = INT_TO_REAL(TheDisplay->getWidth()) / DEFAULT_DISPLAY_WIDTH;
+	Coord2D layoutScale; // Remaster @feature HudScaling option
+	ICoord2D layoutOffset;
+	TheDisplay->getGuiLayoutTransform( DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, &layoutScale, &layoutOffset );
+	Real xMulti = layoutScale.x;
 
 	// figure out how many boxes we draw for this slider
 	Int numBoxes = 0;

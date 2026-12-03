@@ -204,6 +204,16 @@ Real GlobalLanguage::getResolutionFontSizeAdjustment() const
 		return m_resolutionFontSizeAdjustment;
 }
 
+// Remaster @feature HudScaling option. The horizontal scale of the GUI layouts, so fonts match
+// the HUD and menus when they are kept at their original shape.
+static Real getGuiLayoutWidthScale()
+{
+	Coord2D scale;
+	ICoord2D offset;
+	TheDisplay->getGuiLayoutTransform( DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, &scale, &offset );
+	return scale.x;
+}
+
 Real GlobalLanguage::getResolutionFontSizeScale(ResolutionFontSizeMethod method, Real scaler)
 {
 	Real adjustFactor;
@@ -215,7 +225,7 @@ Real GlobalLanguage::getResolutionFontSizeScale(ResolutionFontSizeMethod method,
 	{
 		// TheSuperHackers @info The original font scaling for this game.
 		// Useful for not breaking legacy Addons and Mods. Scales poorly with large resolutions.
-		adjustFactor = TheDisplay->getWidth() / (Real)DEFAULT_DISPLAY_WIDTH;
+		adjustFactor = getGuiLayoutWidthScale(); // Remaster @feature HudScaling option
 		adjustFactor = 1.0f + (adjustFactor - 1.0f) * scaler;
 		if (adjustFactor > 2.0f)
 			adjustFactor = 2.0f;
@@ -225,7 +235,7 @@ Real GlobalLanguage::getResolutionFontSizeScale(ResolutionFontSizeMethod method,
 	{
 		// TheSuperHackers @feature The original font scaling, but without ceiling.
 		// Useful for not changing the original look of the game. Scales alright with large resolutions.
-		adjustFactor = TheDisplay->getWidth() / (Real)DEFAULT_DISPLAY_WIDTH;
+		adjustFactor = getGuiLayoutWidthScale(); // Remaster @feature HudScaling option
 		adjustFactor = 1.0f + (adjustFactor - 1.0f) * scaler;
 		break;
 	}

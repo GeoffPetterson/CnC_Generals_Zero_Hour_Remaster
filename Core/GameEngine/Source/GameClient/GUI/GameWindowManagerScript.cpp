@@ -560,12 +560,17 @@ static Bool parseScreenRect( const char *token, char *buffer,
 	// shrink or expand the screen region by the ratio of the current
 	// resolution divided by the creation resolution
 	//
-	Real xScale = (Real)TheDisplay->getWidth() / (Real)createRes.x;
-	Real yScale = (Real)TheDisplay->getHeight() / (Real)createRes.y;
-	screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * xScale);
-	screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * yScale);
-	screenRegion.hi.x = (Int)((Real)screenRegion.hi.x * xScale);
-	screenRegion.hi.y = (Int)((Real)screenRegion.hi.y * yScale);
+	// Remaster @feature HudScaling option. A window that covers the whole layout (a backdrop or an
+	// input catcher) still fills the screen; everything else may keep its shape and be centered.
+	const Bool coversWholeLayout = screenRegion.lo.x <= 0 && screenRegion.lo.y <= 0 &&
+		screenRegion.hi.x >= createRes.x && screenRegion.hi.y >= createRes.y;
+	Coord2D scale;
+	ICoord2D offset;
+	TheDisplay->getGuiLayoutTransform( createRes.x, createRes.y, &scale, &offset, coversWholeLayout );
+	screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * scale.x) + offset.x;
+	screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * scale.y) + offset.y;
+	screenRegion.hi.x = (Int)((Real)screenRegion.hi.x * scale.x) + offset.x;
+	screenRegion.hi.y = (Int)((Real)screenRegion.hi.y * scale.y) + offset.y;
 
 	//
 	// given the screen region upper left compute the upper left that we

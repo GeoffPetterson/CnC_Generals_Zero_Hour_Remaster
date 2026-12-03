@@ -971,6 +971,7 @@ GlobalData::GlobalData()
 	m_userGameSpeedPercent = 100;
 	m_cameraFieldOfView = 50.0f;
 	m_cameraMaxZoomOutScale = 1.0f;
+	m_hudScalingCentered = FALSE;
 
 	m_debugShowGraphicalFramerate = FALSE;
 
@@ -1238,6 +1239,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_userGameSpeedPercent = optionPref.getGameSpeedPercent();
 	TheWritableGlobalData->m_cameraFieldOfView = optionPref.getCameraFieldOfView();
 	TheWritableGlobalData->m_cameraMaxZoomOutScale = optionPref.getCameraMaxZoomOutScale();
+	TheWritableGlobalData->m_hudScalingCentered = optionPref.getHudScalingCentered();
 
 	// The -win command line argument wins over the window mode option.
 	if (!TheWritableGlobalData->m_windowed || TheWritableGlobalData->m_borderlessWindow)

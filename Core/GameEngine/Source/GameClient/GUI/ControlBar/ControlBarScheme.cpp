@@ -427,9 +427,10 @@ void ControlBarScheme::init()
 		TheControlBar->setArrowImage( m_genArrow);
 	}
 	GameWindow *win = nullptr;
+	// Remaster @feature HudScaling option
 	Coord2D resMultiplier;
-	resMultiplier.x = TheDisplay->getWidth()/INT_TO_REAL(m_ScreenCreationRes.x) ;
-	resMultiplier.y = TheDisplay->getHeight()/INT_TO_REAL(m_ScreenCreationRes.y);
+	ICoord2D resOffset;
+	TheDisplay->getGuiLayoutTransform( m_ScreenCreationRes.x, m_ScreenCreationRes.y, &resMultiplier, &resOffset );
 
 	win= TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "ControlBar.wnd:PopupCommunicator" ) );
 	if(win)
@@ -448,12 +449,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_chatUL.x * resMultiplier.x - parX;
+			x = m_chatUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_chatUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_chatUL.x * resMultiplier.x;
+			x = m_chatUL.x * resMultiplier.x + resOffset.x;
 			y = m_chatUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -473,12 +474,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_workerUL.x * resMultiplier.x - parX;
+			x = m_workerUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_workerUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_workerUL.x * resMultiplier.x;
+			x = m_workerUL.x * resMultiplier.x + resOffset.x;
 			y = m_workerUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -504,12 +505,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_optionsUL.x * resMultiplier.x - parX;
+			x = m_optionsUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_optionsUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_optionsUL.x * resMultiplier.x;
+			x = m_optionsUL.x * resMultiplier.x + resOffset.x;
 			y = m_optionsUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -529,12 +530,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_beaconUL.x * resMultiplier.x - parX;
+			x = m_beaconUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_beaconUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_beaconUL.x * resMultiplier.x;
+			x = m_beaconUL.x * resMultiplier.x + resOffset.x;
 			y = m_beaconUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -551,12 +552,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_moneyUL.x * resMultiplier.x - parX;
+			x = m_moneyUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_moneyUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_moneyUL.x * resMultiplier.x;
+			x = m_moneyUL.x * resMultiplier.x + resOffset.x;
 			y = m_moneyUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -573,12 +574,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_powerBarUL.x * resMultiplier.x - parX;
+			x = m_powerBarUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_powerBarUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_powerBarUL.x * resMultiplier.x;
+			x = m_powerBarUL.x * resMultiplier.x + resOffset.x;
 			y = m_powerBarUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -601,12 +602,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_generalUL.x * resMultiplier.x - parX;
+			x = m_generalUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_generalUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_generalUL.x * resMultiplier.x;
+			x = m_generalUL.x * resMultiplier.x + resOffset.x;
 			y = m_generalUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -627,12 +628,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_minMaxUL.x * resMultiplier.x - parX;
+			x = m_minMaxUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_minMaxUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_minMaxUL.x * resMultiplier.x;
+			x = m_minMaxUL.x * resMultiplier.x + resOffset.x;
 			y = m_minMaxUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -651,12 +652,12 @@ void ControlBarScheme::init()
 		{
 			Int parX, parY;
 			parent->winGetScreenPosition(&parX, &parY);
-			x = m_uAttackUL.x * resMultiplier.x - parX;
+			x = m_uAttackUL.x * resMultiplier.x + resOffset.x - parX;
 			y = m_uAttackUL.y * resMultiplier.y - parY;
 		}
 		else
 		{
-			x = m_uAttackUL.x * resMultiplier.x;
+			x = m_uAttackUL.x * resMultiplier.x + resOffset.x;
 			y = m_uAttackUL.y * resMultiplier.y;
 		}
 		win->winSetPosition(x,y );
@@ -831,6 +832,7 @@ ControlBarSchemeManager::ControlBarSchemeManager()
 	m_currentScheme = nullptr;
 	m_schemeList.clear();
 	m_multiplier.x = m_multiplier.y = 1;
+	m_offset.x = m_offset.y = 0;
 }
 
 //
@@ -1050,8 +1052,7 @@ void ControlBarSchemeManager::setControlBarScheme(AsciiString schemeName)
 	if(tempScheme)
 	{
 		// setup the multiplier value
-		m_multiplier.x = (Real)TheDisplay->getWidth() / tempScheme->m_ScreenCreationRes.x;
-		m_multiplier.y = (Real)TheDisplay->getHeight() / tempScheme->m_ScreenCreationRes.y;
+		TheDisplay->getGuiLayoutTransform( tempScheme->m_ScreenCreationRes.x, tempScheme->m_ScreenCreationRes.y, &m_multiplier, &m_offset ); // Remaster @feature HudScaling option
 		m_currentScheme = tempScheme;
 	}
 	else
@@ -1076,13 +1077,21 @@ void ControlBarSchemeManager::update()
 void ControlBarSchemeManager::drawForeground( ICoord2D offset )
 {
 	if(m_currentScheme)
-		m_currentScheme->drawForeground( m_multiplier, offset);
+	{
+		offset.x += m_offset.x;
+		offset.y += m_offset.y;
+		m_currentScheme->drawForeground( m_multiplier, offset );
+	}
 }
 //-----------------------------------------------------------------------------
 void ControlBarSchemeManager::drawBackground( ICoord2D offset )
 {
 	if(m_currentScheme)
+	{
+		offset.x += m_offset.x;
+		offset.y += m_offset.y;
 		m_currentScheme->drawBackground( m_multiplier, offset );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1132,8 +1141,7 @@ void ControlBarSchemeManager::setControlBarSchemeByPlayerTemplate( const PlayerT
 	if(tempScheme)
 	{
 		// setup the multiplier value
-		m_multiplier.x = TheDisplay->getWidth() / (Real)tempScheme->m_ScreenCreationRes.x;
-		m_multiplier.y = TheDisplay->getHeight() / (Real)tempScheme->m_ScreenCreationRes.y;
+		TheDisplay->getGuiLayoutTransform( tempScheme->m_ScreenCreationRes.x, tempScheme->m_ScreenCreationRes.y, &m_multiplier, &m_offset ); // Remaster @feature HudScaling option
 		m_currentScheme = tempScheme;
 	}
 	else
@@ -1200,8 +1208,7 @@ void ControlBarSchemeManager::setControlBarSchemeByPlayer(Player *p)
 	if(tempScheme)
 	{
 		// setup the multiplier value
-		m_multiplier.x = TheDisplay->getWidth() / (Real)tempScheme->m_ScreenCreationRes.x;
-		m_multiplier.y = TheDisplay->getHeight() / (Real)tempScheme->m_ScreenCreationRes.y;
+		TheDisplay->getGuiLayoutTransform( tempScheme->m_ScreenCreationRes.x, tempScheme->m_ScreenCreationRes.y, &m_multiplier, &m_offset ); // Remaster @feature HudScaling option
 		m_currentScheme = tempScheme;
 	}
 	else

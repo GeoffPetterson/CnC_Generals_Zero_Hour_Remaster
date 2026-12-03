@@ -346,3 +346,26 @@ void Display::flush()
 		onFlush();
 	}
 }
+
+//-------------------------------------------------------------------------------------------------
+// Remaster @feature With HudScaling = Centered, GUI layouts keep their original shape on screens
+// wider than the layout and are centered horizontally. Otherwise they are stretched as before.
+//-------------------------------------------------------------------------------------------------
+void Display::getGuiLayoutTransform( Int createWidth, Int createHeight, Coord2D *scale, ICoord2D *offset, Bool forceStretch )
+{
+	const Real width = (Real)getWidth();
+	const Real height = (Real)getHeight();
+	const Real xScale = (createWidth > 0) ? width / (Real)createWidth : 1.0f;
+	const Real yScale = (createHeight > 0) ? height / (Real)createHeight : 1.0f;
+
+	scale->x = xScale;
+	scale->y = yScale;
+	offset->x = 0;
+	offset->y = 0;
+
+	if (!forceStretch && TheGlobalData && TheGlobalData->m_hudScalingCentered && xScale > yScale)
+	{
+		scale->x = yScale;
+		offset->x = (Int)((width - (Real)createWidth * yScale) * 0.5f);
+	}
+}

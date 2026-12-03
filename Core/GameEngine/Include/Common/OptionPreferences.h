@@ -146,4 +146,5 @@ public:
 	Int getGameSpeedPercent() const;
 	Real getCameraFieldOfView() const;
 	Real getCameraMaxZoomOutScale() const;
+	Bool getHudScalingCentered() const;
 };

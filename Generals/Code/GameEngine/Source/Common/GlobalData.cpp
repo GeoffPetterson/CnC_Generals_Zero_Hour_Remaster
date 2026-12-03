@@ -966,6 +966,7 @@ GlobalData::GlobalData()
 	m_userGameSpeedPercent = 100;
 	m_cameraFieldOfView = 50.0f;
 	m_cameraMaxZoomOutScale = 1.0f;
+	m_hudScalingCentered = FALSE;
 
 	m_debugShowGraphicalFramerate = FALSE;
 

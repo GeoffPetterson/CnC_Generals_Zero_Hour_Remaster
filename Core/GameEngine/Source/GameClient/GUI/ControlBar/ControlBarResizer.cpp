@@ -180,8 +180,12 @@ void ControlBarResizer::sizeWindowsAlt()
 {
 	ResizerWindowList::iterator it = m_resizerWindowsList.begin();
 	GameWindow *win = nullptr;
-	Real x = (Real)TheDisplay->getWidth() / DEFAULT_DISPLAY_WIDTH;
-	Real y = (Real)TheDisplay->getHeight() / DEFAULT_DISPLAY_HEIGHT;
+	// Remaster @feature HudScaling option
+	Coord2D scale;
+	ICoord2D offset;
+	TheDisplay->getGuiLayoutTransform( DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, &scale, &offset );
+	Real x = scale.x;
+	Real y = scale.y;
 	while (it != m_resizerWindowsList.end())
 	{
 		ResizerWindow *rWin = *it;
@@ -198,7 +202,7 @@ void ControlBarResizer::sizeWindowsAlt()
 			continue;
 		}
 
-		win->winSetPosition(rWin->m_altPos.x * x, rWin->m_altPos.y * y);
+		win->winSetPosition(rWin->m_altPos.x * x + offset.x, rWin->m_altPos.y * y + offset.y);
 		if(rWin->m_altSize.x >0 || rWin->m_altSize.y > 0)
 			win->winSetSize(rWin->m_altSize.x *x, rWin->m_altSize.y *y);
 		DEBUG_LOG(("sizeWindowsAlt:%s pos X:%d pos Y: %d size X:%d sizeY: %d",rWin->m_name.str(), rWin->m_altPos.x*x, rWin->m_altPos.y*y,rWin->m_altSize.x*x, rWin->m_altSize.y *y));

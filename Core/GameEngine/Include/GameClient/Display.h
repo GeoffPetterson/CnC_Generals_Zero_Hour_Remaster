@@ -86,6 +86,10 @@ public:
 	virtual void setHeight( UnsignedInt height );									///< Sets the height of the display
 	virtual UnsignedInt getWidth() { return m_width; }			///< Returns the width of the display
 	virtual UnsignedInt getHeight() { return m_height; }		///< Returns the height of the display
+
+	// Remaster @feature HudScaling option. Gives the scale and offset that map a GUI layout made for
+	// createWidth x createHeight onto the screen: stretched, or kept at its shape and centered.
+	void getGuiLayoutTransform( Int createWidth, Int createHeight, Coord2D *scale, ICoord2D *offset, Bool forceStretch = FALSE );
 	virtual void setBitDepth( UnsignedInt bitDepth ) { m_bitDepth = bitDepth; }
 	virtual UnsignedInt getBitDepth() { return m_bitDepth; }
 	virtual void setWindowed( Bool windowed ) { m_windowed = windowed; }  ///< set windowed/fullscreen flag

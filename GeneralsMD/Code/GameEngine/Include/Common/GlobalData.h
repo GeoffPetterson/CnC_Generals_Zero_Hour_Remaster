@@ -439,6 +439,7 @@ public:
 	Int m_userGameSpeedPercent;				///< Single player game speed in percent of the normal speed
 	Real m_cameraFieldOfView;					///< Horizontal camera field of view in degrees
 	Real m_cameraMaxZoomOutScale;			///< Scales the max camera height the player can zoom out to
+	Bool m_hudScalingCentered;				///< Keep the HUD and menus at their original 4:3 shape, centered, on wide screens
 
 	Real m_shakeSubtleIntensity;			///< Intensity for shaking a camera with SHAKE_SUBTLE
 	Real m_shakeNormalIntensity;			///< Intensity for shaking a camera with SHAKE_NORMAL
