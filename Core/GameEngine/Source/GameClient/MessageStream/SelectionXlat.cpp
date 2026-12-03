@@ -433,6 +433,16 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 		case GameMessage::MSG_META_CREATE_TEAM7:
 		case GameMessage::MSG_META_CREATE_TEAM8:
 		case GameMessage::MSG_META_CREATE_TEAM9:
+		case GameMessage::MSG_META_CREATE_TEAM10:
+		case GameMessage::MSG_META_CREATE_TEAM11:
+		case GameMessage::MSG_META_CREATE_TEAM12:
+		case GameMessage::MSG_META_CREATE_TEAM13:
+		case GameMessage::MSG_META_CREATE_TEAM14:
+		case GameMessage::MSG_META_CREATE_TEAM15:
+		case GameMessage::MSG_META_CREATE_TEAM16:
+		case GameMessage::MSG_META_CREATE_TEAM17:
+		case GameMessage::MSG_META_CREATE_TEAM18:
+		case GameMessage::MSG_META_CREATE_TEAM19:
 		{
 			disp = onMetaCreateTeam(msg);
 			break;
@@ -447,6 +457,16 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 		case GameMessage::MSG_META_SELECT_TEAM7:
 		case GameMessage::MSG_META_SELECT_TEAM8:
 		case GameMessage::MSG_META_SELECT_TEAM9:
+		case GameMessage::MSG_META_SELECT_TEAM10:
+		case GameMessage::MSG_META_SELECT_TEAM11:
+		case GameMessage::MSG_META_SELECT_TEAM12:
+		case GameMessage::MSG_META_SELECT_TEAM13:
+		case GameMessage::MSG_META_SELECT_TEAM14:
+		case GameMessage::MSG_META_SELECT_TEAM15:
+		case GameMessage::MSG_META_SELECT_TEAM16:
+		case GameMessage::MSG_META_SELECT_TEAM17:
+		case GameMessage::MSG_META_SELECT_TEAM18:
+		case GameMessage::MSG_META_SELECT_TEAM19:
 		{
 			disp = onMetaSelectTeam(msg);
 			break;
@@ -461,6 +481,16 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 		case GameMessage::MSG_META_ADD_TEAM7:
 		case GameMessage::MSG_META_ADD_TEAM8:
 		case GameMessage::MSG_META_ADD_TEAM9:
+		case GameMessage::MSG_META_ADD_TEAM10:
+		case GameMessage::MSG_META_ADD_TEAM11:
+		case GameMessage::MSG_META_ADD_TEAM12:
+		case GameMessage::MSG_META_ADD_TEAM13:
+		case GameMessage::MSG_META_ADD_TEAM14:
+		case GameMessage::MSG_META_ADD_TEAM15:
+		case GameMessage::MSG_META_ADD_TEAM16:
+		case GameMessage::MSG_META_ADD_TEAM17:
+		case GameMessage::MSG_META_ADD_TEAM18:
+		case GameMessage::MSG_META_ADD_TEAM19:
 		{
 			disp = onMetaAddTeam(msg);
 			break;
@@ -475,6 +505,16 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 		case GameMessage::MSG_META_VIEW_TEAM7:
 		case GameMessage::MSG_META_VIEW_TEAM8:
 		case GameMessage::MSG_META_VIEW_TEAM9:
+		case GameMessage::MSG_META_VIEW_TEAM10:
+		case GameMessage::MSG_META_VIEW_TEAM11:
+		case GameMessage::MSG_META_VIEW_TEAM12:
+		case GameMessage::MSG_META_VIEW_TEAM13:
+		case GameMessage::MSG_META_VIEW_TEAM14:
+		case GameMessage::MSG_META_VIEW_TEAM15:
+		case GameMessage::MSG_META_VIEW_TEAM16:
+		case GameMessage::MSG_META_VIEW_TEAM17:
+		case GameMessage::MSG_META_VIEW_TEAM18:
+		case GameMessage::MSG_META_VIEW_TEAM19:
 		{
 			disp = onMetaViewTeam(msg);
 			break;
@@ -1131,11 +1171,11 @@ GameMessageDisposition SelectionTranslator::onRawMouseRightButtonUp(MAYBE_UNUSED
 GameMessageDisposition SelectionTranslator::onMetaCreateTeam(MAYBE_UNUSED const GameMessage *msg)
 {
 	Int group = msg->getType() - GameMessage::MSG_META_CREATE_TEAM0;
-	if ( group >= 0 && group < 10 )
+	if ( group >= 0 && group < NUM_HOTKEY_SQUADS )
 	{
 		DEBUG_LOG(("META: create team %d",group));
 		// Assign selected items to a group
-		GameMessage *newmsg = TheMessageStream->appendMessage((GameMessage::Type)(GameMessage::MSG_CREATE_TEAM0 + group));
+		GameMessage *newmsg = TheMessageStream->appendMessage(GameMessage::getTeamType(group, GameMessage::MSG_CREATE_TEAM0, GameMessage::MSG_CREATE_TEAM10));
 		Drawable *drawable = TheGameClient->getDrawableList();
 		while (drawable != nullptr)
 		{
@@ -1153,7 +1193,7 @@ GameMessageDisposition SelectionTranslator::onMetaCreateTeam(MAYBE_UNUSED const 
 GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const GameMessage *msg)
 {
 	Int group = msg->getType() - GameMessage::MSG_META_SELECT_TEAM0;
-	if ( group >= 0 && group < 10 )
+	if ( group >= 0 && group < NUM_HOTKEY_SQUADS )
 	{
 		DEBUG_LOG(("META: select team %d",group));
 
@@ -1196,7 +1236,7 @@ GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const 
 			TheInGameUI->deselectAllDrawables();
 
 			// no need to send two messages for selecting the same group.
-			TheMessageStream->appendMessage((GameMessage::Type)(GameMessage::MSG_SELECT_TEAM0 + group));
+			TheMessageStream->appendMessage(GameMessage::getTeamType(group, GameMessage::MSG_SELECT_TEAM0, GameMessage::MSG_SELECT_TEAM10));
 			Player *player = ThePlayerList->getLocalPlayer();
 			if (player)
 			{
@@ -1225,7 +1265,7 @@ GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const 
 GameMessageDisposition SelectionTranslator::onMetaAddTeam(MAYBE_UNUSED const GameMessage *msg)
 {
 	Int group = msg->getType() - GameMessage::MSG_META_ADD_TEAM0;
-	if ( group >= 0 && group < 10 )
+	if ( group >= 0 && group < NUM_HOTKEY_SQUADS )
 	{
 		DEBUG_LOG(("META: select team %d",group));
 
@@ -1270,7 +1310,7 @@ GameMessageDisposition SelectionTranslator::onMetaAddTeam(MAYBE_UNUSED const Gam
 			}
 
 			// no need to send two messages for selecting the same group.
-			TheMessageStream->appendMessage((GameMessage::Type)(GameMessage::MSG_ADD_TEAM0 + group));
+			TheMessageStream->appendMessage(GameMessage::getTeamType(group, GameMessage::MSG_ADD_TEAM0, GameMessage::MSG_ADD_TEAM10));
 			Player *player = ThePlayerList->getLocalPlayer();
 			if (player)
 			{
@@ -1304,7 +1344,7 @@ GameMessageDisposition SelectionTranslator::onMetaViewTeam(MAYBE_UNUSED const Ga
 {
 	Int group = msg->getType() - GameMessage::MSG_META_VIEW_TEAM0;
 	// TheSuperHackers @bugfix Fix the group index range so control group 0 can be viewed.
-	if ( group >= 0 && group < 10 )
+	if ( group >= 0 && group < NUM_HOTKEY_SQUADS )
 	{
 		DEBUG_LOG(("META: view team %d",group));
 		Player *player = ThePlayerList->getLocalPlayer();

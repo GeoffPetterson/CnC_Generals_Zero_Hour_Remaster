@@ -132,7 +132,7 @@ void ReplaceObjectUpgrade::upgradeImplementation()
 		{
 			if (replacementObject->isLocallyControlled())
 			{
-				GameMessage* msg = TheMessageStream->appendMessage((GameMessage::Type)(GameMessage::MSG_CREATE_TEAM0 + oldObjectSquadNumber));
+				GameMessage* msg = TheMessageStream->appendMessage(GameMessage::getTeamType(oldObjectSquadNumber, GameMessage::MSG_CREATE_TEAM0, GameMessage::MSG_CREATE_TEAM10));
 				msg->appendObjectIDArgument(replacementObject->getID());
 			}
 		}

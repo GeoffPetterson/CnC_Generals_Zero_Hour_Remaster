@@ -36,7 +36,7 @@
 /** Access for creating game managed display strings */
 //-------------------------------------------------------------------------------------------------
 
-#define MAX_GROUPS 10
+#define MAX_GROUPS 20	// Remaster: groups 10-19 are shown as A0-A9 (Alt + number)
 
 class W3DDisplayStringManager : public DisplayStringManager
 {

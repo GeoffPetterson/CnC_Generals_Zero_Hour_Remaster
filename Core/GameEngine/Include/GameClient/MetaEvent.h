@@ -30,6 +30,8 @@
 #include "Common/SubsystemInterface.h"
 #include "GameClient/InGameUI.h"
 
+#include <vector>
+
 
 enum MappableKeyCategories CPP_11(: Int)
 {
@@ -487,6 +489,33 @@ public:
 	void verifyMetaMap();
 
 	const MetaMapRec *getFirstMetaMapRec() const { return m_metaMaps; }
+
+	// Remaster @feature Control groups 10-19 and rebindable hotkeys ---------------------------------
+	struct Binding
+	{
+		GameMessage::Type			meta;
+		MappableKeyType				key;
+		MappableKeyTransition	transition;
+		MappableKeyModState		modState;
+	};
+
+	/// Default keys for control groups 10-19 (Alt + number) and display names for the hotkey screen.
+	void generateRemasterMetaMap();
+	/// Remember the bindings from the game's own CommandMap.ini plus the generated ones as the defaults.
+	void storeDefaultBindings();
+	/// Load the player's own bindings from CommandMap.ini in the user data folder, if there is one.
+	void loadUserBindings();
+	/// Write every binding that differs from the defaults to CommandMap.ini in the user data folder.
+	Bool saveUserBindings() const;
+	Bool getDefaultBinding(GameMessage::Type t, Binding &binding) const;
+
+	MetaMapRec *findMetaMapRec(GameMessage::Type t);				///< like getMetaMapRec, but never creates one
+	static const char *getMetaTypeName(GameMessage::Type t);	///< CommandMap.ini name, e.g. "SELECT_TEAM1"
+	static AsciiString getUserBindingsPath();
+	static UnicodeString getBindingDisplayString(MappableKeyType key, MappableKeyModState modState);
+
+private:
+	std::vector<Binding> m_defaultBindings;
 };
 
 extern MetaMap *TheMetaMap;

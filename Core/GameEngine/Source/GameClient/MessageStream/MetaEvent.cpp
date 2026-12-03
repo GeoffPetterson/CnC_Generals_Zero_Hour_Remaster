@@ -30,7 +30,9 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/FileSystem.h"
 #include "Common/GameUtility.h"
+#include "Common/GlobalData.h"
 #include "Common/INI.h"
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
@@ -99,6 +101,16 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "CREATE_TEAM7",															GameMessage::MSG_META_CREATE_TEAM7 },
 	{ "CREATE_TEAM8",															GameMessage::MSG_META_CREATE_TEAM8 },
 	{ "CREATE_TEAM9",															GameMessage::MSG_META_CREATE_TEAM9 },
+	{ "CREATE_TEAM10",															GameMessage::MSG_META_CREATE_TEAM10 },
+	{ "CREATE_TEAM11",															GameMessage::MSG_META_CREATE_TEAM11 },
+	{ "CREATE_TEAM12",															GameMessage::MSG_META_CREATE_TEAM12 },
+	{ "CREATE_TEAM13",															GameMessage::MSG_META_CREATE_TEAM13 },
+	{ "CREATE_TEAM14",															GameMessage::MSG_META_CREATE_TEAM14 },
+	{ "CREATE_TEAM15",															GameMessage::MSG_META_CREATE_TEAM15 },
+	{ "CREATE_TEAM16",															GameMessage::MSG_META_CREATE_TEAM16 },
+	{ "CREATE_TEAM17",															GameMessage::MSG_META_CREATE_TEAM17 },
+	{ "CREATE_TEAM18",															GameMessage::MSG_META_CREATE_TEAM18 },
+	{ "CREATE_TEAM19",															GameMessage::MSG_META_CREATE_TEAM19 },
 	{ "SELECT_TEAM0",															GameMessage::MSG_META_SELECT_TEAM0 },
 	{ "SELECT_TEAM1",															GameMessage::MSG_META_SELECT_TEAM1 },
 	{ "SELECT_TEAM2",															GameMessage::MSG_META_SELECT_TEAM2 },
@@ -109,6 +121,16 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "SELECT_TEAM7",															GameMessage::MSG_META_SELECT_TEAM7 },
 	{ "SELECT_TEAM8",															GameMessage::MSG_META_SELECT_TEAM8 },
 	{ "SELECT_TEAM9",															GameMessage::MSG_META_SELECT_TEAM9 },
+	{ "SELECT_TEAM10",															GameMessage::MSG_META_SELECT_TEAM10 },
+	{ "SELECT_TEAM11",															GameMessage::MSG_META_SELECT_TEAM11 },
+	{ "SELECT_TEAM12",															GameMessage::MSG_META_SELECT_TEAM12 },
+	{ "SELECT_TEAM13",															GameMessage::MSG_META_SELECT_TEAM13 },
+	{ "SELECT_TEAM14",															GameMessage::MSG_META_SELECT_TEAM14 },
+	{ "SELECT_TEAM15",															GameMessage::MSG_META_SELECT_TEAM15 },
+	{ "SELECT_TEAM16",															GameMessage::MSG_META_SELECT_TEAM16 },
+	{ "SELECT_TEAM17",															GameMessage::MSG_META_SELECT_TEAM17 },
+	{ "SELECT_TEAM18",															GameMessage::MSG_META_SELECT_TEAM18 },
+	{ "SELECT_TEAM19",															GameMessage::MSG_META_SELECT_TEAM19 },
 	{ "ADD_TEAM0",																GameMessage::MSG_META_ADD_TEAM0 },
 	{ "ADD_TEAM1",																GameMessage::MSG_META_ADD_TEAM1 },
 	{ "ADD_TEAM2",																GameMessage::MSG_META_ADD_TEAM2 },
@@ -119,6 +141,16 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "ADD_TEAM7",																GameMessage::MSG_META_ADD_TEAM7 },
 	{ "ADD_TEAM8",																GameMessage::MSG_META_ADD_TEAM8 },
 	{ "ADD_TEAM9",																GameMessage::MSG_META_ADD_TEAM9 },
+	{ "ADD_TEAM10",																GameMessage::MSG_META_ADD_TEAM10 },
+	{ "ADD_TEAM11",																GameMessage::MSG_META_ADD_TEAM11 },
+	{ "ADD_TEAM12",																GameMessage::MSG_META_ADD_TEAM12 },
+	{ "ADD_TEAM13",																GameMessage::MSG_META_ADD_TEAM13 },
+	{ "ADD_TEAM14",																GameMessage::MSG_META_ADD_TEAM14 },
+	{ "ADD_TEAM15",																GameMessage::MSG_META_ADD_TEAM15 },
+	{ "ADD_TEAM16",																GameMessage::MSG_META_ADD_TEAM16 },
+	{ "ADD_TEAM17",																GameMessage::MSG_META_ADD_TEAM17 },
+	{ "ADD_TEAM18",																GameMessage::MSG_META_ADD_TEAM18 },
+	{ "ADD_TEAM19",																GameMessage::MSG_META_ADD_TEAM19 },
 	{ "VIEW_TEAM0",																GameMessage::MSG_META_VIEW_TEAM0 },
 	{ "VIEW_TEAM1",																GameMessage::MSG_META_VIEW_TEAM1 },
 	{ "VIEW_TEAM2",																GameMessage::MSG_META_VIEW_TEAM2 },
@@ -129,6 +161,16 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "VIEW_TEAM7",																GameMessage::MSG_META_VIEW_TEAM7 },
 	{ "VIEW_TEAM8",																GameMessage::MSG_META_VIEW_TEAM8 },
 	{ "VIEW_TEAM9",																GameMessage::MSG_META_VIEW_TEAM9 },
+	{ "VIEW_TEAM10",																GameMessage::MSG_META_VIEW_TEAM10 },
+	{ "VIEW_TEAM11",																GameMessage::MSG_META_VIEW_TEAM11 },
+	{ "VIEW_TEAM12",																GameMessage::MSG_META_VIEW_TEAM12 },
+	{ "VIEW_TEAM13",																GameMessage::MSG_META_VIEW_TEAM13 },
+	{ "VIEW_TEAM14",																GameMessage::MSG_META_VIEW_TEAM14 },
+	{ "VIEW_TEAM15",																GameMessage::MSG_META_VIEW_TEAM15 },
+	{ "VIEW_TEAM16",																GameMessage::MSG_META_VIEW_TEAM16 },
+	{ "VIEW_TEAM17",																GameMessage::MSG_META_VIEW_TEAM17 },
+	{ "VIEW_TEAM18",																GameMessage::MSG_META_VIEW_TEAM18 },
+	{ "VIEW_TEAM19",																GameMessage::MSG_META_VIEW_TEAM19 },
 	{ "SELECT_MATCHING_UNITS",										GameMessage::MSG_META_SELECT_MATCHING_UNITS },
 	{ "SELECT_NEXT_UNIT",													GameMessage::MSG_META_SELECT_NEXT_UNIT },
 	{ "SELECT_PREV_UNIT",													GameMessage::MSG_META_SELECT_PREV_UNIT },
@@ -1013,6 +1055,208 @@ void MetaMap::generateMetaMap()
 		}
 	}
 #endif // defined(RTS_DEBUG)
+}
+
+//-------------------------------------------------------------------------------------------------
+// Remaster @feature Control groups 10-19 and rebindable hotkeys
+//-------------------------------------------------------------------------------------------------
+static const MappableKeyType RemasterDigitKeys[10] =
+{
+	MK_0, MK_1, MK_2, MK_3, MK_4, MK_5, MK_6, MK_7, MK_8, MK_9
+};
+
+static void setRemasterTeamMapping(MetaMapRec *map, MappableKeyType key, MappableKeyModState modState,
+	const wchar_t *displayFormat, const wchar_t *descriptionFormat, Int digit)
+{
+	if (map->m_key == MK_NONE)
+	{
+		map->m_key = key;
+		map->m_transition = DOWN;
+		map->m_modState = modState;
+		map->m_usableIn = COMMANDUSABLE_GAME;
+	}
+	map->m_category = CATEGORY_TEAM;
+	if (map->m_displayName.isEmpty())
+		map->m_displayName.format(displayFormat, digit);
+	if (map->m_description.isEmpty())
+		map->m_description.format(descriptionFormat, digit);
+}
+
+//-------------------------------------------------------------------------------------------------
+void MetaMap::generateRemasterMetaMap()
+{
+	// Control groups 10-19 are a second bank of groups on Alt + number, shown above units as A0-A9.
+	// Alt + number used to center the view on group 0-9, which a double press of the number already
+	// does, so that binding gives way when it is still the stock one.
+	for (Int i = 0; i < 10; ++i)
+	{
+		const MappableKeyType digit = RemasterDigitKeys[i];
+
+		MetaMapRec *view = findMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_VIEW_TEAM0 + i));
+		if (view && view->m_key == digit && view->m_modState == ALT)
+			view->m_key = MK_NONE;
+
+		setRemasterTeamMapping(getMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_SELECT_TEAM10 + i)),
+			digit, ALT, L"Select Group A%d", L"Select the units in control group A%d. Press twice to look at them.", i);
+		setRemasterTeamMapping(getMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_CREATE_TEAM10 + i)),
+			digit, CTRL_ALT, L"Create Group A%d", L"Put the selected units in control group A%d.", i);
+		setRemasterTeamMapping(getMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_ADD_TEAM10 + i)),
+			digit, SHIFT_ALT, L"Add Group A%d", L"Add the units in control group A%d to the selection.", i);
+		setRemasterTeamMapping(getMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_VIEW_TEAM10 + i)),
+			MK_NONE, NONE, L"View Group A%d", L"Look at control group A%d without selecting it.", i);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+MetaMapRec *MetaMap::findMetaMapRec(GameMessage::Type t)
+{
+	for (MetaMapRec *map = m_metaMaps; map; map = map->m_next)
+	{
+		if (map->m_meta == t)
+			return map;
+	}
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+const char *MetaMap::getMetaTypeName(GameMessage::Type t)
+{
+	for (const LookupListRec* metaNames = GameMessageMetaTypeNames; metaNames->name; metaNames++)
+		if (metaNames->value == (Int)t)
+			return metaNames->name;
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+void MetaMap::storeDefaultBindings()
+{
+	m_defaultBindings.clear();
+	for (const MetaMapRec *map = m_metaMaps; map; map = map->m_next)
+	{
+		Binding binding;
+		binding.meta = map->m_meta;
+		binding.key = map->m_key;
+		binding.transition = map->m_transition;
+		binding.modState = map->m_modState;
+		m_defaultBindings.push_back(binding);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool MetaMap::getDefaultBinding(GameMessage::Type t, Binding &binding) const
+{
+	for (size_t i = 0; i < m_defaultBindings.size(); ++i)
+	{
+		if (m_defaultBindings[i].meta == t)
+		{
+			binding = m_defaultBindings[i];
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+AsciiString MetaMap::getUserBindingsPath()
+{
+	AsciiString path = TheGlobalData->getPath_UserData();
+	path.concat("CommandMap.ini");
+	return path;
+}
+
+//-------------------------------------------------------------------------------------------------
+void MetaMap::loadUserBindings()
+{
+	const AsciiString path = getUserBindingsPath();
+	if (!TheFileSystem->doesFileExist(path.str()))
+		return;
+
+	try
+	{
+		INI ini;
+		ini.load(path, INI_LOAD_OVERWRITE, nullptr);
+	}
+	catch (...)
+	{
+		// A broken user file must not stop the game from starting; the defaults stay in place.
+		DEBUG_LOG(("MetaMap::loadUserBindings - could not read '%s'", path.str()));
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static const char *findLookupName(const LookupListRec *list, Int value)
+{
+	for (; list->name; ++list)
+		if (list->value == value)
+			return list->name;
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool MetaMap::saveUserBindings() const
+{
+	const AsciiString path = getUserBindingsPath();
+	FILE *fp = fopen(path.str(), "w");
+	if (fp == nullptr)
+		return FALSE;
+
+	fprintf(fp, "; Your own hotkeys, written by the Hotkeys screen in the Options menu.\n");
+	fprintf(fp, "; Only keys that differ from the game's defaults are listed. Delete this file to reset them.\n\n");
+
+	for (const MetaMapRec *map = m_metaMaps; map; map = map->m_next)
+	{
+		Binding def;
+		if (getDefaultBinding(map->m_meta, def) &&
+				def.key == map->m_key && def.modState == map->m_modState && def.transition == map->m_transition)
+			continue;
+
+		const char *name = getMetaTypeName(map->m_meta);
+		const char *keyName = findLookupName(KeyNames, map->m_key);
+		const char *modName = findLookupName(ModifierNames, map->m_modState);
+		const char *transitionName = findLookupName(TransitionNames, map->m_transition);
+		if (!name || !keyName || !modName || !transitionName)
+			continue;
+
+		fprintf(fp, "CommandMap %s\n", name);
+		fprintf(fp, "  Key = %s\n", keyName);
+		fprintf(fp, "  Transition = %s\n", transitionName);
+		fprintf(fp, "  Modifiers = %s\n", modName);
+		fprintf(fp, "End\n\n");
+	}
+
+	fclose(fp);
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+UnicodeString MetaMap::getBindingDisplayString(MappableKeyType key, MappableKeyModState modState)
+{
+	UnicodeString result;
+	if (key == MK_NONE)
+		return result;
+
+	if (modState & CTRL)
+		result.concat(L"Ctrl+");
+	if (modState & ALT)
+		result.concat(L"Alt+");
+	if (modState & SHIFT)
+		result.concat(L"Shift+");
+
+	const char *keyName = findLookupName(KeyNames, key);
+	AsciiString name = keyName ? keyName : "?";
+	if (name.startsWith("KEY_"))
+		name = name.str() + 4;
+	if (name.startsWith("KP") && name.getLength() > 2)
+	{
+		AsciiString numpad("Numpad ");
+		numpad.concat(name.str() + 2);
+		name = numpad;
+	}
+
+	UnicodeString uName;
+	uName.translate(name);
+	result.concat(uName);
+	return result;
 }
 
 //-------------------------------------------------------------------------------------------------

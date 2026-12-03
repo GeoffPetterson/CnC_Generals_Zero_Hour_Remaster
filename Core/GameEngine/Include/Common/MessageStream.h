@@ -183,6 +183,16 @@ public:
 		MSG_META_CREATE_TEAM7,											///< create user-defined team from the selected objects
 		MSG_META_CREATE_TEAM8,											///< create user-defined team from the selected objects
 		MSG_META_CREATE_TEAM9,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM10,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM11,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM12,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM13,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM14,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM15,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM16,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM17,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM18,											///< create user-defined team from the selected objects
+		MSG_META_CREATE_TEAM19,											///< create user-defined team from the selected objects
 		MSG_META_SELECT_TEAM0,											///< deselect all, then select all units in the given user-defined team
 		MSG_META_SELECT_TEAM1,											///< deselect all, then select all units in the given user-defined team
 		MSG_META_SELECT_TEAM2,											///< deselect all, then select all units in the given user-defined team
@@ -193,6 +203,16 @@ public:
 		MSG_META_SELECT_TEAM7,											///< deselect all, then select all units in the given user-defined team
 		MSG_META_SELECT_TEAM8,											///< deselect all, then select all units in the given user-defined team
 		MSG_META_SELECT_TEAM9,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM10,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM11,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM12,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM13,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM14,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM15,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM16,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM17,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM18,											///< deselect all, then select all units in the given user-defined team
+		MSG_META_SELECT_TEAM19,											///< deselect all, then select all units in the given user-defined team
 		MSG_META_ADD_TEAM0,													///< add the user-defined team to the current selection
 		MSG_META_ADD_TEAM1,													///< add the user-defined team to the current selection
 		MSG_META_ADD_TEAM2,													///< add the user-defined team to the current selection
@@ -203,6 +223,16 @@ public:
 		MSG_META_ADD_TEAM7,													///< add the user-defined team to the current selection
 		MSG_META_ADD_TEAM8,													///< add the user-defined team to the current selection
 		MSG_META_ADD_TEAM9,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM10,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM11,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM12,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM13,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM14,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM15,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM16,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM17,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM18,													///< add the user-defined team to the current selection
+		MSG_META_ADD_TEAM19,													///< add the user-defined team to the current selection
 		MSG_META_VIEW_TEAM0,												///< center view on given user-defined team (but do not affect selection)
 		MSG_META_VIEW_TEAM1,												///< center view on given user-defined team (but do not affect selection)
 		MSG_META_VIEW_TEAM2,												///< center view on given user-defined team (but do not affect selection)
@@ -213,6 +243,16 @@ public:
 		MSG_META_VIEW_TEAM7,												///< center view on given user-defined team (but do not affect selection)
 		MSG_META_VIEW_TEAM8,												///< center view on given user-defined team (but do not affect selection)
 		MSG_META_VIEW_TEAM9,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM10,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM11,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM12,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM13,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM14,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM15,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM16,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM17,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM18,												///< center view on given user-defined team (but do not affect selection)
+		MSG_META_VIEW_TEAM19,												///< center view on given user-defined team (but do not affect selection)
 
 		MSG_META_SELECT_MATCHING_UNITS,              ///< selects matching units, used for both on screen and across map
 		MSG_META_SELECT_NEXT_UNIT,									///< select 'next' unit
@@ -607,6 +647,39 @@ public:
 		MSG_SET_MINE_CLEARING_DETAIL,								///< Order selected unit(s) to clear mines
 		MSG_ENABLE_RETALIATION_MODE,								///< Turn retaliation mode on or off. Added in Zero Hour
 
+		// Remaster: control groups 10-19. Added at the end so the original message numbers, and with them
+		// older replays, stay valid. Use GameMessage::getTeamIndex / getTeamType to map a group to these.
+		MSG_CREATE_TEAM10,
+		MSG_CREATE_TEAM11,
+		MSG_CREATE_TEAM12,
+		MSG_CREATE_TEAM13,
+		MSG_CREATE_TEAM14,
+		MSG_CREATE_TEAM15,
+		MSG_CREATE_TEAM16,
+		MSG_CREATE_TEAM17,
+		MSG_CREATE_TEAM18,
+		MSG_CREATE_TEAM19,
+		MSG_SELECT_TEAM10,
+		MSG_SELECT_TEAM11,
+		MSG_SELECT_TEAM12,
+		MSG_SELECT_TEAM13,
+		MSG_SELECT_TEAM14,
+		MSG_SELECT_TEAM15,
+		MSG_SELECT_TEAM16,
+		MSG_SELECT_TEAM17,
+		MSG_SELECT_TEAM18,
+		MSG_SELECT_TEAM19,
+		MSG_ADD_TEAM10,
+		MSG_ADD_TEAM11,
+		MSG_ADD_TEAM12,
+		MSG_ADD_TEAM13,
+		MSG_ADD_TEAM14,
+		MSG_ADD_TEAM15,
+		MSG_ADD_TEAM16,
+		MSG_ADD_TEAM17,
+		MSG_ADD_TEAM18,
+		MSG_ADD_TEAM19,
+
 		MSG_BEGIN_DEBUG_NETWORK_MESSAGES = 1900,		///< network messages that exist only in debug/internal builds. all grouped separately.
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
@@ -641,6 +714,21 @@ public:
 	const GameMessage *prev() const { return m_prev; } ///< Return prev message in the stream
 
 	Type getType() const { return m_type; }					///< Return the message type
+
+	// Remaster: the create, select and add team messages for groups 0-9 and 10-19 are two separate ranges
+	// (team0 and team10 name the first message of each). These map between a group number and a type.
+	static Int getTeamIndex(Type t, Type team0, Type team10)
+	{
+		if (t >= team0 && t < team0 + 10)
+			return t - team0;
+		if (t >= team10 && t < team10 + 10)
+			return 10 + (t - team10);
+		return -1;
+	}
+	static Type getTeamType(Int group, Type team0, Type team10)
+	{
+		return (group < 10) ? (Type)(team0 + group) : (Type)(team10 + (group - 10));
+	}
 
 	const char *getCommandAsString() const; ///< returns a string representation of the command type.
 	static const char *getCommandTypeAsString(GameMessage::Type t);

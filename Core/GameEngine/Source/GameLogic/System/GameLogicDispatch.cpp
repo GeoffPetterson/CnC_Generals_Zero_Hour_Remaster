@@ -778,6 +778,16 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_CREATE_TEAM7:
 		case GameMessage::MSG_CREATE_TEAM8:
 		case GameMessage::MSG_CREATE_TEAM9:
+		case GameMessage::MSG_CREATE_TEAM10:
+		case GameMessage::MSG_CREATE_TEAM11:
+		case GameMessage::MSG_CREATE_TEAM12:
+		case GameMessage::MSG_CREATE_TEAM13:
+		case GameMessage::MSG_CREATE_TEAM14:
+		case GameMessage::MSG_CREATE_TEAM15:
+		case GameMessage::MSG_CREATE_TEAM16:
+		case GameMessage::MSG_CREATE_TEAM17:
+		case GameMessage::MSG_CREATE_TEAM18:
+		case GameMessage::MSG_CREATE_TEAM19:
 		{
 			onCreateTeam(msg);
 			break;
@@ -792,6 +802,16 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_SELECT_TEAM7:
 		case GameMessage::MSG_SELECT_TEAM8:
 		case GameMessage::MSG_SELECT_TEAM9:
+		case GameMessage::MSG_SELECT_TEAM10:
+		case GameMessage::MSG_SELECT_TEAM11:
+		case GameMessage::MSG_SELECT_TEAM12:
+		case GameMessage::MSG_SELECT_TEAM13:
+		case GameMessage::MSG_SELECT_TEAM14:
+		case GameMessage::MSG_SELECT_TEAM15:
+		case GameMessage::MSG_SELECT_TEAM16:
+		case GameMessage::MSG_SELECT_TEAM17:
+		case GameMessage::MSG_SELECT_TEAM18:
+		case GameMessage::MSG_SELECT_TEAM19:
 		{
 			onSelectTeam(msg);
 			break;
@@ -806,6 +826,16 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_ADD_TEAM7:
 		case GameMessage::MSG_ADD_TEAM8:
 		case GameMessage::MSG_ADD_TEAM9:
+		case GameMessage::MSG_ADD_TEAM10:
+		case GameMessage::MSG_ADD_TEAM11:
+		case GameMessage::MSG_ADD_TEAM12:
+		case GameMessage::MSG_ADD_TEAM13:
+		case GameMessage::MSG_ADD_TEAM14:
+		case GameMessage::MSG_ADD_TEAM15:
+		case GameMessage::MSG_ADD_TEAM16:
+		case GameMessage::MSG_ADD_TEAM17:
+		case GameMessage::MSG_ADD_TEAM18:
+		case GameMessage::MSG_ADD_TEAM19:
 		{
 			onAddTeam(msg);
 			break;
@@ -2379,7 +2409,7 @@ bool GameLogic::onSetReplayCamera(MAYBE_UNUSED GameMessage *msg)
 bool GameLogic::onCreateTeam(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
-	msgPlayer->processCreateTeamGameMessage(msg->getType() - GameMessage::MSG_CREATE_TEAM0, msg);
+	msgPlayer->processCreateTeamGameMessage(GameMessage::getTeamIndex(msg->getType(), GameMessage::MSG_CREATE_TEAM0, GameMessage::MSG_CREATE_TEAM10), msg);
 
 	return true;
 }
@@ -2387,7 +2417,7 @@ bool GameLogic::onCreateTeam(MAYBE_UNUSED GameMessage *msg)
 bool GameLogic::onSelectTeam(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
-	msgPlayer->processSelectTeamGameMessage(msg->getType() - GameMessage::MSG_SELECT_TEAM0);
+	msgPlayer->processSelectTeamGameMessage(GameMessage::getTeamIndex(msg->getType(), GameMessage::MSG_SELECT_TEAM0, GameMessage::MSG_SELECT_TEAM10));
 
 	return true;
 }
@@ -2395,7 +2425,7 @@ bool GameLogic::onSelectTeam(MAYBE_UNUSED GameMessage *msg)
 bool GameLogic::onAddTeam(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
-	msgPlayer->processAddTeamGameMessage(msg->getType() - GameMessage::MSG_ADD_TEAM0);
+	msgPlayer->processAddTeamGameMessage(GameMessage::getTeamIndex(msg->getType(), GameMessage::MSG_ADD_TEAM0, GameMessage::MSG_ADD_TEAM10));
 
 	return true;
 }

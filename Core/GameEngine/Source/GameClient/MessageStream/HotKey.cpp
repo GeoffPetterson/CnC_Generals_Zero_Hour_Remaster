@@ -69,44 +69,44 @@
 //-----------------------------------------------------------------------------
 GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage *msg)
 {
-	GameMessageDisposition disp = KEEP_MESSAGE;
-	GameMessage::Type t = msg->getType();
-
-	if ( t == GameMessage::MSG_RAW_KEY_UP)
+	switch (msg->getType())
 	{
+	case GameMessage::MSG_RAW_KEY_DOWN:
+	{
+		// TheSuperHackers @feature Holding a hotkey down repeats it, for example to queue several units.
+		if ((msg->getArgument(1)->integer & KEY_STATE_AUTOREPEAT) == 0)
+			return KEEP_MESSAGE;
 
-		//char key = msg->getArgument(0)->integer;
-		Int keyState = msg->getArgument(1)->integer;
-
-		// for our purposes here, we don't care to distinguish between right and left keys,
-		// so just fudge a little to simplify things.
-		Int newModState = 0;
-
-		if( keyState & KEY_STATE_CONTROL )
-		{
-			newModState |= CTRL;
-		}
-
-		if( keyState & KEY_STATE_SHIFT )
-		{
-			newModState |= SHIFT;
-		}
-
-		if( keyState & KEY_STATE_ALT )
-		{
-			newModState |= ALT;
-		}
-		if(newModState != 0)
-			return disp;
-		WideChar key = TheKeyboard->getPrintableKey((KeyDefType)msg->getArgument(0)->integer, 0);
-		UnicodeString uKey;
-		uKey.concat(key);
-		AsciiString aKey;
-		aKey.translate(uKey);
-		if(TheHotKeyManager && TheHotKeyManager->executeHotKey(aKey))
-			disp = DESTROY_MESSAGE;
+		// Remaster: the keyboard repeats every frame, which would fill a production queue almost at once,
+		// so a held hotkey only fires again every HOLD_REPEAT_INTERVAL_MSEC.
+		enum { HOLD_REPEAT_INTERVAL_MSEC = 150 };
+		static UnsignedInt s_lastRepeatMsec = 0;
+		const UnsignedInt now = timeGetTime();
+		if (now - s_lastRepeatMsec < HOLD_REPEAT_INTERVAL_MSEC)
+			return KEEP_MESSAGE;
+		s_lastRepeatMsec = now;
 	}
-	return disp;
+		FALLTHROUGH;
+	case GameMessage::MSG_RAW_KEY_UP:
+		if (msg->getArgument(1)->integer & (KEY_STATE_CONTROL | KEY_STATE_SHIFT | KEY_STATE_ALT))
+			return KEEP_MESSAGE;
+
+		if (TheHotKeyManager)
+		{
+			WideChar key = TheKeyboard->getPrintableKey((KeyDefType)msg->getArgument(0)->integer, 0);
+			UnicodeString uKey;
+			uKey.concat(key);
+			AsciiString aKey;
+			aKey.translate(uKey);
+
+			if (TheHotKeyManager->executeHotKey(aKey))
+				return DESTROY_MESSAGE;
+		}
+
+		return KEEP_MESSAGE;
+	default:
+		return KEEP_MESSAGE;
+	}
 }
 
 //-----------------------------------------------------------------------------

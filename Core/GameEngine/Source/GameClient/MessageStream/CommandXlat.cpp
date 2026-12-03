@@ -496,6 +496,16 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 			case GameMessage::MSG_SELECT_TEAM7:
 			case GameMessage::MSG_SELECT_TEAM8:
 			case GameMessage::MSG_SELECT_TEAM9:
+			case GameMessage::MSG_SELECT_TEAM10:
+			case GameMessage::MSG_SELECT_TEAM11:
+			case GameMessage::MSG_SELECT_TEAM12:
+			case GameMessage::MSG_SELECT_TEAM13:
+			case GameMessage::MSG_SELECT_TEAM14:
+			case GameMessage::MSG_SELECT_TEAM15:
+			case GameMessage::MSG_SELECT_TEAM16:
+			case GameMessage::MSG_SELECT_TEAM17:
+			case GameMessage::MSG_SELECT_TEAM18:
+			case GameMessage::MSG_SELECT_TEAM19:
 			case GameMessage::MSG_CREATE_SELECTED_GROUP:
 				soundToPlayPtr = templ->getVoiceSelect();
 				objectWithSound = obj;
@@ -898,6 +908,16 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				case GameMessage::MSG_SELECT_TEAM7:
 				case GameMessage::MSG_SELECT_TEAM8:
 				case GameMessage::MSG_SELECT_TEAM9:
+				case GameMessage::MSG_SELECT_TEAM10:
+				case GameMessage::MSG_SELECT_TEAM11:
+				case GameMessage::MSG_SELECT_TEAM12:
+				case GameMessage::MSG_SELECT_TEAM13:
+				case GameMessage::MSG_SELECT_TEAM14:
+				case GameMessage::MSG_SELECT_TEAM15:
+				case GameMessage::MSG_SELECT_TEAM16:
+				case GameMessage::MSG_SELECT_TEAM17:
+				case GameMessage::MSG_SELECT_TEAM18:
+				case GameMessage::MSG_SELECT_TEAM19:
 				case GameMessage::MSG_CREATE_SELECTED_GROUP:
 					soundToPlay = TheAudio->getMiscAudio()->m_terroristInCarSelectVoice;
 					soundToPlay.setObjectID( objectWithSound->getID() );
@@ -3865,6 +3885,16 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		case GameMessage::MSG_SELECT_TEAM7:
 		case GameMessage::MSG_SELECT_TEAM8:
 		case GameMessage::MSG_SELECT_TEAM9:
+		case GameMessage::MSG_SELECT_TEAM10:
+		case GameMessage::MSG_SELECT_TEAM11:
+		case GameMessage::MSG_SELECT_TEAM12:
+		case GameMessage::MSG_SELECT_TEAM13:
+		case GameMessage::MSG_SELECT_TEAM14:
+		case GameMessage::MSG_SELECT_TEAM15:
+		case GameMessage::MSG_SELECT_TEAM16:
+		case GameMessage::MSG_SELECT_TEAM17:
+		case GameMessage::MSG_SELECT_TEAM18:
+		case GameMessage::MSG_SELECT_TEAM19:
 		{
 			// weed out unit responses for things we don't own.
 			DrawableList listOfUnits = *TheInGameUI->getAllSelectedDrawables();
@@ -3899,6 +3929,16 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		case GameMessage::MSG_ADD_TEAM7:
 		case GameMessage::MSG_ADD_TEAM8:
 		case GameMessage::MSG_ADD_TEAM9:
+		case GameMessage::MSG_ADD_TEAM10:
+		case GameMessage::MSG_ADD_TEAM11:
+		case GameMessage::MSG_ADD_TEAM12:
+		case GameMessage::MSG_ADD_TEAM13:
+		case GameMessage::MSG_ADD_TEAM14:
+		case GameMessage::MSG_ADD_TEAM15:
+		case GameMessage::MSG_ADD_TEAM16:
+		case GameMessage::MSG_ADD_TEAM17:
+		case GameMessage::MSG_ADD_TEAM18:
+		case GameMessage::MSG_ADD_TEAM19:
 		{
 			m_teamExists = true;
 			break;

@@ -83,8 +83,16 @@ void W3DDisplayStringManager::postProcessLoad()
 		m_groupNumeralStrings[i] = newDisplayString();
 		m_groupNumeralStrings[i]->setFont(font);
  		AsciiString displayNumber;
- 		displayNumber.format("NUMBER:%d", i);
- 		m_groupNumeralStrings[i]->setText(TheGameText->fetch(displayNumber));
+ 		displayNumber.format("NUMBER:%d", i % 10);
+		UnicodeString text = TheGameText->fetch(displayNumber);
+		if (i >= 10)
+		{
+			// Remaster: the second bank of groups is selected with Alt + number, so mark it with an A.
+			UnicodeString prefixed(L"A");
+			prefixed.concat(text);
+			text = prefixed;
+		}
+ 		m_groupNumeralStrings[i]->setText(text);
 	}
 
 	m_formationLetterDisplayString = newDisplayString();

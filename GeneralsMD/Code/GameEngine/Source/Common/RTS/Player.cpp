@@ -4510,7 +4510,9 @@ void Player::xfer( Xfer *xfer )
 	// squads
 	UnsignedShort squadCount = NUM_HOTKEY_SQUADS;
 	xfer->xferUnsignedShort( &squadCount );
-	if( squadCount != NUM_HOTKEY_SQUADS )
+	// Remaster: saves made before control groups 10-19 existed hold 10 squads. Load those into
+	// the first squads and leave the rest empty.
+	if( squadCount > NUM_HOTKEY_SQUADS )
 	{
 
 		DEBUG_CRASH(( "Player::xfer - size of m_squadCount array has changed" ));

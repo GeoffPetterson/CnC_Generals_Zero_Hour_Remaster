@@ -615,6 +615,10 @@ void GameEngine::init()
 #endif
 
 		TheMetaMap->generateMetaMap();
+		// Remaster @feature Control groups 10-19, then the player's own hotkeys on top of the defaults.
+		TheMetaMap->generateRemasterMetaMap();
+		TheMetaMap->storeDefaultBindings();
+		TheMetaMap->loadUserBindings();
 		TheMetaMap->verifyMetaMap();
 
 
