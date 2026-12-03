@@ -842,11 +842,6 @@ void W3DDisplay::init()
 		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK)
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 
-		// Remaster @feature The Direct3D 11 renderer runs the fixed function paths until its
-		// shader translator lands. Classify it like a GeForce2: multi-texture, no pixel shaders.
-		if (Renderer::Get_Backend() == RenderBackend_D3D11 && TheGlobalData->m_chipSetType == DC_UNKNOWN)
-			TheWritableGlobalData->m_chipSetType = DC_GEFORCE2;
-
 		WW3D::Set_Prelit_Mode( WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS );
 		WW3D::Set_Collision_Box_Display_Mask(0x00);	///<set to 0xff to make collision boxes visible
 		WW3D::Enable_Static_Sort_Lists(true);

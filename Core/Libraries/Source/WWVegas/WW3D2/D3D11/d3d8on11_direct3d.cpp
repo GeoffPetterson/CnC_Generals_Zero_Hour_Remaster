@@ -398,10 +398,6 @@ STDMETHODIMP Direct3D::CheckDeviceFormat(UINT Adapter, D3DDEVTYPE DeviceType, D3
 	if (Is_Depth_Format(CheckFormat))
 		return D3DERR_NOTAVAILABLE;
 
-	// Bump map formats stay off until the shader translator lands.
-	if (CheckFormat == D3DFMT_V8U8)
-		return D3DERR_NOTAVAILABLE;
-
 	FormatInfo info;
 	return Get_Format_Info(CheckFormat, info) ? D3D_OK : D3DERR_NOTAVAILABLE;
 }
@@ -485,11 +481,10 @@ void Direct3D::Fill_Caps(D3DCAPS8 & caps)
 	caps.MaxVertexIndex = 0xffffff;
 	caps.MaxStreams = 1;
 	caps.MaxStreamStride = 255;
-	// Programmable shaders stay off until the shader translator lands, so the engine uses
-	// its fixed function paths.
-	caps.VertexShaderVersion = 0;
-	caps.MaxVertexShaderConst = 0;
-	caps.PixelShaderVersion = 0;
+	// vs_1_1 and ps_1_1 are translated to HLSL (d3d8on11_translate.cpp).
+	caps.VertexShaderVersion = D3DVS_VERSION(1, 1);
+	caps.MaxVertexShaderConst = 96;
+	caps.PixelShaderVersion = D3DPS_VERSION(1, 1);
 	caps.MaxPixelShaderValue = 1.0f;
 }
 

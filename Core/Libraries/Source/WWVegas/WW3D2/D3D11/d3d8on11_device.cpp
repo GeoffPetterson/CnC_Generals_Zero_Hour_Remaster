@@ -121,6 +121,10 @@ Device::Device(Direct3D * d3d, HWND window, DWORD behavior, const D3DPRESENT_PAR
 	, m_vertex_shader(0)
 	, m_pixel_shader(0)
 	, m_in_scene(false)
+	, m_vs_shader_constants_dirty(true)
+	, m_ps_shader_constants_dirty(true)
+	, m_vs_shader_cb(nullptr)
+	, m_ps_shader_cb(nullptr)
 	, m_next_shader_handle(1)
 	, m_cursor(nullptr)
 	, m_frame(0)
@@ -128,6 +132,8 @@ Device::Device(Direct3D * d3d, HWND window, DWORD behavior, const D3DPRESENT_PAR
 	m_d3d->AddRef();
 	memset(&m_vsc, 0, sizeof(m_vsc));
 	memset(&m_psc, 0, sizeof(m_psc));
+	memset(m_vs_shader_constants, 0, sizeof(m_vs_shader_constants));
+	memset(m_ps_shader_constants, 0, sizeof(m_ps_shader_constants));
 	memset(m_textures, 0, sizeof(m_textures));
 	memset(m_render_states, 0, sizeof(m_render_states));
 	memset(m_stage_states, 0, sizeof(m_stage_states));
@@ -234,6 +240,15 @@ Device::~Device()
 	for (std::unordered_map<unsigned long long, ID3D11SamplerState *>::iterator it = m_sampler_states.begin(); it != m_sampler_states.end(); ++it)
 		it->second->Release();
 
+	for (std::unordered_map<DWORD, VertexShaderEntry>::iterator it = m_vertex_shaders.begin(); it != m_vertex_shaders.end(); ++it)
+	{
+		Safe_Release(it->second.shader);
+		Safe_Release(it->second.layout);
+	}
+	for (std::unordered_map<DWORD, ID3D11PixelShader *>::iterator it = m_pixel_shaders.begin(); it != m_pixel_shaders.end(); ++it)
+		Safe_Release(it->second);
+	Safe_Release(m_vs_shader_cb);
+	Safe_Release(m_ps_shader_cb);
 	Safe_Release(m_ff_pixel_shader);
 	Safe_Release(m_vs_constants);
 	Safe_Release(m_ps_constants);
@@ -311,6 +326,12 @@ HRESULT Device::Init()
 		return E_FAIL;
 	desc.ByteWidth = (sizeof(PSConstants) + 15) & ~15u;
 	if (FAILED(m_device->CreateBuffer(&desc, nullptr, &m_ps_constants)))
+		return E_FAIL;
+	desc.ByteWidth = sizeof(m_vs_shader_constants);
+	if (FAILED(m_device->CreateBuffer(&desc, nullptr, &m_vs_shader_cb)))
+		return E_FAIL;
+	desc.ByteWidth = sizeof(m_ps_shader_constants);
+	if (FAILED(m_device->CreateBuffer(&desc, nullptr, &m_ps_shader_cb)))
 		return E_FAIL;
 	desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
 	desc.ByteWidth = m_dynamic_vb_size;
@@ -1772,12 +1793,26 @@ void Device::Update_Constants()
 		p.alpha_op[s][1] = ts[D3DTSS_ALPHAARG1];
 		p.alpha_op[s][2] = ts[D3DTSS_ALPHAARG2];
 		p.alpha_op[s][3] = ts[D3DTSS_ALPHAARG0];
+	}
+	// Texture and bump state for every stage: a translated pixel shader samples stages
+	// whose color op is disabled.
+	for (int s = 0; s < MAX_STAGES; ++s)
+	{
+		const DWORD * ts = m_stage_states[s];
 		BaseTexture * texture = m_textures[s];
 		DWORD tflags = ts[D3DTSS_TEXTURETRANSFORMFLAGS];
 		p.stage_misc[s][0] = (ts[D3DTSS_RESULTARG] & 15) == D3DTA_TEMP ? 5 : 1;
 		p.stage_misc[s][1] = texture ? texture->Get_Swizzle() : 0;
 		p.stage_misc[s][2] = (tflags & D3DTTFF_PROJECTED) ? (int)(tflags & 0xff) : 0;
 		p.stage_misc[s][3] = (texture && texture->Get_SRV()) ? (texture->Is_Cube() ? 2 : 1) : 0;
+		p.bump[s][0] = Dword_To_Float(ts[D3DTSS_BUMPENVMAT00]);
+		p.bump[s][1] = Dword_To_Float(ts[D3DTSS_BUMPENVMAT01]);
+		p.bump[s][2] = Dword_To_Float(ts[D3DTSS_BUMPENVMAT10]);
+		p.bump[s][3] = Dword_To_Float(ts[D3DTSS_BUMPENVMAT11]);
+		p.bump_l[s][0] = Dword_To_Float(ts[D3DTSS_BUMPENVLSCALE]);
+		p.bump_l[s][1] = Dword_To_Float(ts[D3DTSS_BUMPENVLOFFSET]);
+		p.bump_l[s][2] = 0;
+		p.bump_l[s][3] = 0;
 	}
 	Color_To_Float4(rs[D3DRS_TEXTUREFACTOR], p.texture_factor);
 	Color_To_Float4(rs[D3DRS_FOGCOLOR], p.fog_color);
@@ -1802,11 +1837,51 @@ void Device::Update_Constants()
 
 bool Device::Prepare_Draw(DWORD fvf)
 {
-	if (fvf >= SHADER_HANDLE_BASE || m_pixel_shader != 0)
-		return false;	// programmable shaders arrive with the shader translator
-	const VertexLayout * layout = Get_Vertex_Layout(fvf);
-	if (!layout || !m_ff_pixel_shader)
+	ID3D11InputLayout * input_layout = nullptr;
+	ID3D11VertexShader * vertex_shader = nullptr;
+	if (fvf >= SHADER_HANDLE_BASE)
+	{
+		std::unordered_map<DWORD, VertexShaderEntry>::iterator it = m_vertex_shaders.find(fvf);
+		if (it == m_vertex_shaders.end())
+			return false;
+		input_layout = it->second.layout;
+		vertex_shader = it->second.shader;
+	}
+	else
+	{
+		const VertexLayout * layout = Get_Vertex_Layout(fvf);
+		if (!layout)
+			return false;
+		input_layout = layout->layout;
+		vertex_shader = layout->shader;
+	}
+
+	ID3D11PixelShader * pixel_shader = m_ff_pixel_shader;
+	if (m_pixel_shader != 0)
+	{
+		std::unordered_map<DWORD, ID3D11PixelShader *>::iterator it = m_pixel_shaders.find(m_pixel_shader);
+		if (it == m_pixel_shaders.end())
+			return false;
+		pixel_shader = it->second;
+	}
+	if (!pixel_shader)
 		return false;
+
+	D3D11_MAPPED_SUBRESOURCE mapped;
+	if (m_vs_shader_constants_dirty && fvf >= SHADER_HANDLE_BASE
+		&& SUCCEEDED(m_context->Map(m_vs_shader_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+	{
+		memcpy(mapped.pData, m_vs_shader_constants, sizeof(m_vs_shader_constants));
+		m_context->Unmap(m_vs_shader_cb, 0);
+		m_vs_shader_constants_dirty = false;
+	}
+	if (m_ps_shader_constants_dirty && m_pixel_shader != 0
+		&& SUCCEEDED(m_context->Map(m_ps_shader_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+	{
+		memcpy(mapped.pData, m_ps_shader_constants, sizeof(m_ps_shader_constants));
+		m_context->Unmap(m_ps_shader_cb, 0);
+		m_ps_shader_constants_dirty = false;
+	}
 
 	Bind_Targets();
 	Apply_Blend_State();
@@ -1815,12 +1890,13 @@ bool Device::Prepare_Draw(DWORD fvf)
 	Apply_Samplers();
 	Update_Constants();
 
-	m_context->IASetInputLayout(layout->layout);
-	m_context->VSSetShader(layout->shader, nullptr, 0);
-	m_context->PSSetShader(m_ff_pixel_shader, nullptr, 0);
-	m_context->VSSetConstantBuffers(0, 1, &m_vs_constants);
-	ID3D11Buffer * ps_buffers[2] = { m_vs_constants, m_ps_constants };
-	m_context->PSSetConstantBuffers(0, 2, ps_buffers);
+	m_context->IASetInputLayout(input_layout);
+	m_context->VSSetShader(vertex_shader, nullptr, 0);
+	m_context->PSSetShader(pixel_shader, nullptr, 0);
+	ID3D11Buffer * vs_buffers[3] = { m_vs_constants, m_ps_constants, m_vs_shader_cb };
+	m_context->VSSetConstantBuffers(0, 3, vs_buffers);
+	ID3D11Buffer * ps_buffers[4] = { m_vs_constants, m_ps_constants, m_vs_shader_cb, m_ps_shader_cb };
+	m_context->PSSetConstantBuffers(0, 4, ps_buffers);
 	return true;
 }
 
@@ -2055,20 +2131,62 @@ STDMETHODIMP Device::ProcessVertices(UINT, UINT, UINT, IDirect3DVertexBuffer8 *,
 }
 
 // ---------------------------------------------------------------------------
-// Programmable shaders. Handles only for now: draws that use them are skipped.
+// Programmable shaders, translated from D3D8 bytecode to HLSL (d3d8on11_translate.cpp).
 // ---------------------------------------------------------------------------
 
-STDMETHODIMP Device::CreateVertexShader(CONST DWORD *, CONST DWORD *, DWORD * pHandle, DWORD)
+STDMETHODIMP Device::CreateVertexShader(CONST DWORD * pDeclaration, CONST DWORD * pFunction, DWORD * pHandle, DWORD)
 {
-	if (!pHandle)
+	if (!pHandle || !pDeclaration)
 		return D3DERR_INVALIDCALL;
-	*pHandle = SHADER_HANDLE_BASE + (m_next_shader_handle++ * 2 + 1);
+	if (!pFunction)
+		return D3DERR_INVALIDCALL;	// fixed function with a declaration is not used by the game
+
+	TranslatedVertexShader translated;
+	if (!Translate_Vertex_Shader(pDeclaration, pFunction, translated))
+		return D3DERR_INVALIDCALL;
+
+	VertexShaderEntry entry;
+	entry.shader = nullptr;
+	entry.layout = nullptr;
+	entry.constants = translated.constants;
+	ID3DBlob * bytecode = nullptr;
+	if (FAILED(Compile_Translated_Vertex_Shader(m_device, translated.hlsl, &entry.shader, &bytecode)))
+		return D3DERR_INVALIDCALL;
+	HRESULT hr = m_device->CreateInputLayout(translated.elements, translated.element_count, bytecode->GetBufferPointer(),
+		bytecode->GetBufferSize(), &entry.layout);
+	bytecode->Release();
+	if (FAILED(hr))
+	{
+		Log("CreateInputLayout for a translated vertex shader failed 0x%08x", (unsigned)hr);
+		Safe_Release(entry.shader);
+		return D3DERR_INVALIDCALL;
+	}
+
+	DWORD handle = SHADER_HANDLE_BASE + (m_next_shader_handle++ * 2 + 1);
+	m_vertex_shaders[handle] = entry;
+	*pHandle = handle;
+	Log("Translated vertex shader 0x%08x", (unsigned)handle);
 	return D3D_OK;
 }
 
 STDMETHODIMP Device::SetVertexShader(DWORD Handle)
 {
 	m_vertex_shader = Handle;
+	if (Handle >= SHADER_HANDLE_BASE)
+	{
+		std::unordered_map<DWORD, VertexShaderEntry>::iterator it = m_vertex_shaders.find(Handle);
+		if (it != m_vertex_shaders.end())
+		{
+			for (size_t i = 0; i < it->second.constants.size(); ++i)
+			{
+				const TranslatedVertexShader::Constant & c = it->second.constants[i];
+				if (c.index < 96)
+					memcpy(m_vs_shader_constants[c.index], c.value, 16);
+			}
+			if (!it->second.constants.empty())
+				m_vs_shader_constants_dirty = true;
+		}
+	}
 	return D3D_OK;
 }
 
@@ -2080,9 +2198,35 @@ STDMETHODIMP Device::GetVertexShader(DWORD * pHandle)
 	return D3D_OK;
 }
 
-STDMETHODIMP Device::DeleteVertexShader(DWORD) { return D3D_OK; }
-STDMETHODIMP Device::SetVertexShaderConstant(DWORD, CONST void *, DWORD) { return D3D_OK; }
-STDMETHODIMP Device::GetVertexShaderConstant(DWORD, void *, DWORD) { return D3DERR_INVALIDCALL; }
+STDMETHODIMP Device::DeleteVertexShader(DWORD Handle)
+{
+	std::unordered_map<DWORD, VertexShaderEntry>::iterator it = m_vertex_shaders.find(Handle);
+	if (it == m_vertex_shaders.end())
+		return D3DERR_INVALIDCALL;
+	Safe_Release(it->second.shader);
+	Safe_Release(it->second.layout);
+	m_vertex_shaders.erase(it);
+	return D3D_OK;
+}
+
+STDMETHODIMP Device::SetVertexShaderConstant(DWORD Register, CONST void * pConstantData, DWORD ConstantCount)
+{
+	if (!pConstantData || Register >= 96)
+		return D3DERR_INVALIDCALL;
+	if (Register + ConstantCount > 96)
+		ConstantCount = 96 - Register;
+	memcpy(m_vs_shader_constants[Register], pConstantData, ConstantCount * 16);
+	m_vs_shader_constants_dirty = true;
+	return D3D_OK;
+}
+
+STDMETHODIMP Device::GetVertexShaderConstant(DWORD Register, void * pConstantData, DWORD ConstantCount)
+{
+	if (!pConstantData || Register + ConstantCount > 96)
+		return D3DERR_INVALIDCALL;
+	memcpy(pConstantData, m_vs_shader_constants[Register], ConstantCount * 16);
+	return D3D_OK;
+}
 STDMETHODIMP Device::GetVertexShaderDeclaration(DWORD, void *, DWORD *) { return D3DERR_INVALIDCALL; }
 STDMETHODIMP Device::GetVertexShaderFunction(DWORD, void *, DWORD *) { return D3DERR_INVALIDCALL; }
 
@@ -2132,11 +2276,20 @@ STDMETHODIMP Device::GetIndices(IDirect3DIndexBuffer8 ** ppIndexData, UINT * pBa
 	return D3D_OK;
 }
 
-STDMETHODIMP Device::CreatePixelShader(CONST DWORD *, DWORD * pHandle)
+STDMETHODIMP Device::CreatePixelShader(CONST DWORD * pFunction, DWORD * pHandle)
 {
-	if (!pHandle)
+	if (!pHandle || !pFunction)
 		return D3DERR_INVALIDCALL;
-	*pHandle = m_next_shader_handle++;
+	std::string hlsl;
+	if (!Translate_Pixel_Shader(pFunction, hlsl))
+		return D3DERR_INVALIDCALL;
+	ID3D11PixelShader * shader = nullptr;
+	if (FAILED(Compile_Translated_Pixel_Shader(m_device, hlsl, &shader)))
+		return D3DERR_INVALIDCALL;
+	DWORD handle = m_next_shader_handle++;
+	m_pixel_shaders[handle] = shader;
+	*pHandle = handle;
+	Log("Translated pixel shader %u", (unsigned)handle);
 	return D3D_OK;
 }
 
@@ -2154,9 +2307,36 @@ STDMETHODIMP Device::GetPixelShader(DWORD * pHandle)
 	return D3D_OK;
 }
 
-STDMETHODIMP Device::DeletePixelShader(DWORD) { return D3D_OK; }
-STDMETHODIMP Device::SetPixelShaderConstant(DWORD, CONST void *, DWORD) { return D3D_OK; }
-STDMETHODIMP Device::GetPixelShaderConstant(DWORD, void *, DWORD) { return D3DERR_INVALIDCALL; }
+STDMETHODIMP Device::DeletePixelShader(DWORD Handle)
+{
+	std::unordered_map<DWORD, ID3D11PixelShader *>::iterator it = m_pixel_shaders.find(Handle);
+	if (it == m_pixel_shaders.end())
+		return D3DERR_INVALIDCALL;
+	Safe_Release(it->second);
+	m_pixel_shaders.erase(it);
+	if (m_pixel_shader == Handle)
+		m_pixel_shader = 0;
+	return D3D_OK;
+}
+
+STDMETHODIMP Device::SetPixelShaderConstant(DWORD Register, CONST void * pConstantData, DWORD ConstantCount)
+{
+	if (!pConstantData || Register >= 8)
+		return D3DERR_INVALIDCALL;
+	if (Register + ConstantCount > 8)
+		ConstantCount = 8 - Register;
+	memcpy(m_ps_shader_constants[Register], pConstantData, ConstantCount * 16);
+	m_ps_shader_constants_dirty = true;
+	return D3D_OK;
+}
+
+STDMETHODIMP Device::GetPixelShaderConstant(DWORD Register, void * pConstantData, DWORD ConstantCount)
+{
+	if (!pConstantData || Register + ConstantCount > 8)
+		return D3DERR_INVALIDCALL;
+	memcpy(pConstantData, m_ps_shader_constants[Register], ConstantCount * 16);
+	return D3D_OK;
+}
 STDMETHODIMP Device::GetPixelShaderFunction(DWORD, void *, DWORD *) { return D3DERR_INVALIDCALL; }
 STDMETHODIMP Device::DrawRectPatch(UINT, CONST float *, CONST D3DRECTPATCH_INFO *) { return D3DERR_INVALIDCALL; }
 STDMETHODIMP Device::DrawTriPatch(UINT, CONST float *, CONST D3DTRIPATCH_INFO *) { return D3DERR_INVALIDCALL; }

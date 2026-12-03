@@ -28,6 +28,7 @@
 #include <vector>
 #include <unordered_map>
 #include <string>
+#include "d3d8on11_shaders.h"
 
 namespace d3d8on11
 {
@@ -411,6 +412,8 @@ struct PSConstants
 	float fog_color[4];
 	float alpha_ref[4];				// ref / 255
 	int flags[4];					// fog enable, alpha test func, specular enable, stage count
+	float bump[MAX_STAGES][4];		// bump env matrix 00, 01, 10, 11
+	float bump_l[MAX_STAGES][4];	// bump luminance scale, offset
 };
 
 struct VertexLayout
@@ -625,7 +628,21 @@ private:
 	D3DGAMMARAMP m_gamma;
 	bool m_in_scene;
 
-	// Created programmable shaders (handles only until the shader translator lands).
+	// Translated programmable shaders
+	struct VertexShaderEntry
+	{
+		ID3D11VertexShader * shader;
+		ID3D11InputLayout * layout;
+		std::vector<TranslatedVertexShader::Constant> constants;
+	};
+	std::unordered_map<DWORD, VertexShaderEntry> m_vertex_shaders;
+	std::unordered_map<DWORD, ID3D11PixelShader *> m_pixel_shaders;
+	float m_vs_shader_constants[96][4];
+	float m_ps_shader_constants[8][4];
+	bool m_vs_shader_constants_dirty;
+	bool m_ps_shader_constants_dirty;
+	ID3D11Buffer * m_vs_shader_cb;
+	ID3D11Buffer * m_ps_shader_cb;
 	DWORD m_next_shader_handle;
 	HCURSOR m_cursor;
 	UINT m_frame;

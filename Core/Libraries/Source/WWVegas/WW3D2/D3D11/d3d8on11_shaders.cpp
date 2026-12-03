@@ -66,6 +66,8 @@ cbuffer PSConstants : register(b1)
 	float4 g_fog_color;
 	float4 g_alpha_ref;
 	int4 g_ps_flags;
+	float4 g_bump[8];
+	float4 g_bump_l[8];
 };
 
 struct VSOut
@@ -566,6 +568,33 @@ HRESULT Compile_Fixed_Function_Vertex_Shader(ID3D11Device * device, const Vertex
 	if (FAILED(hr))
 		return hr;
 	return device->CreateVertexShader((*bytecode)->GetBufferPointer(), (*bytecode)->GetBufferSize(), nullptr, shader);
+}
+
+HRESULT Compile_Translated_Vertex_Shader(ID3D11Device * device, const std::string & body, ID3D11VertexShader ** shader, ID3DBlob ** bytecode)
+{
+	std::string source = std::string(g_common_source) + body;
+	HRESULT hr = Compile(source, "main", "vs_4_0", nullptr, bytecode);
+	if (FAILED(hr))
+	{
+		Log("Translated vertex shader source:\n%s", body.c_str());
+		return hr;
+	}
+	return device->CreateVertexShader((*bytecode)->GetBufferPointer(), (*bytecode)->GetBufferSize(), nullptr, shader);
+}
+
+HRESULT Compile_Translated_Pixel_Shader(ID3D11Device * device, const std::string & body, ID3D11PixelShader ** shader)
+{
+	std::string source = std::string(g_common_source) + body;
+	ID3DBlob * blob = nullptr;
+	HRESULT hr = Compile(source, "main", "ps_4_0", nullptr, &blob);
+	if (FAILED(hr))
+	{
+		Log("Translated pixel shader source:\n%s", body.c_str());
+		return hr;
+	}
+	hr = device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, shader);
+	blob->Release();
+	return hr;
 }
 
 // ---------------------------------------------------------------------------

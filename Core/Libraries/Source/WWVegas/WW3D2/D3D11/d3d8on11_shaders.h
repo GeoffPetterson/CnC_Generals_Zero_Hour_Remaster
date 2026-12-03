@@ -45,4 +45,23 @@ bool Decode_FVF(DWORD fvf, VertexFormat & format);
 HRESULT Compile_Fixed_Function_Pixel_Shader(ID3D11Device * device, ID3D11PixelShader ** shader);
 HRESULT Compile_Fixed_Function_Vertex_Shader(ID3D11Device * device, const VertexFormat & format, ID3D11VertexShader ** shader, ID3DBlob ** bytecode);
 
+// D3D8 shader bytecode translation (d3d8on11_translate.cpp).
+struct TranslatedVertexShader
+{
+	struct Constant
+	{
+		UINT index;
+		float value[4];
+	};
+	std::string hlsl;
+	D3D11_INPUT_ELEMENT_DESC elements[16];
+	UINT element_count;
+	std::vector<Constant> constants;	// constants loaded by the declaration
+};
+
+bool Translate_Vertex_Shader(const DWORD * declaration, const DWORD * function, TranslatedVertexShader & out);
+bool Translate_Pixel_Shader(const DWORD * function, std::string & hlsl);
+HRESULT Compile_Translated_Vertex_Shader(ID3D11Device * device, const std::string & body, ID3D11VertexShader ** shader, ID3DBlob ** bytecode);
+HRESULT Compile_Translated_Pixel_Shader(ID3D11Device * device, const std::string & body, ID3D11PixelShader ** shader);
+
 } // namespace d3d8on11

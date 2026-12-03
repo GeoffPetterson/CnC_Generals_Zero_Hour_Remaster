@@ -243,6 +243,7 @@ if(NOT IS_VS6_BUILD)
         D3D11/d3d8on11_direct3d.cpp
         D3D11/d3d8on11_resources.cpp
         D3D11/d3d8on11_shaders.cpp
+        D3D11/d3d8on11_translate.cpp
     )
 endif()
 
