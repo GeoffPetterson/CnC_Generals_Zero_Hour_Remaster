@@ -106,6 +106,8 @@ static GameWindow *		checkRetaliation		= nullptr;
 static NameKeyType		checkDoubleClickAttackMoveID	= NAMEKEY_INVALID;
 static GameWindow *		checkDoubleClickAttackMove		= nullptr;
 
+static GameWindow *		checkCenteredHud		= nullptr; // Remaster @feature HudScaling check box, made in code
+
 static NameKeyType		sliderScrollSpeedID	= NAMEKEY_INVALID;
 static GameWindow *		sliderScrollSpeed		= nullptr;
 
@@ -846,6 +848,21 @@ static void saveOptions()
 	}
 
 	//-------------------------------------------------------------------------------------------------
+	// Remaster @feature HudScaling. Read here, applied together with the resolution change below,
+	// because rebuilding the layouts destroys this menu.
+	Bool hudScalingChanged = FALSE;
+	if (checkCenteredHud)
+	{
+		const Bool centered = GadgetCheckBoxIsChecked( checkCenteredHud );
+		(*pref)["HudScaling"] = centered ? "Centered" : "Stretched";
+		if (centered != TheGlobalData->m_hudScalingCentered)
+		{
+			TheWritableGlobalData->m_hudScalingCentered = centered;
+			hudScalingChanged = TRUE;
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
 	// Resolution
 	//
 	// TheSuperHackers @bugfix xezon 12/06/2025 Now performs the resolution change at the very end of
@@ -888,8 +905,18 @@ static void saveOptions()
 
 				TheInGameUI->recreateControlBar();
 				TheInGameUI->refreshCustomUiResources();
+				hudScalingChanged = FALSE; // Remaster: already rebuilt
 			}
 		}
+	}
+
+	// Remaster @feature Rebuild the HUD and menus for the new HudScaling, like a resolution change does.
+	if (hudScalingChanged)
+	{
+		TheHeaderTemplateManager->onResolutionChanged();
+		TheShell->recreateWindowLayouts();
+		TheInGameUI->recreateControlBar();
+		TheInGameUI->refreshCustomUiResources();
 	}
 
 	// MUST NEVER ADD ANOTHER OPTION HERE AT THE END !
@@ -939,6 +966,57 @@ static void initLabelVersion()
 			labelVersion->winHide( TRUE );
 		}
 	}
+}
+
+// Remaster @feature OptionsMenu.wnd ships in WindowZH.big, so the "Centered HUD" check box is made
+// here. It copies the look of the Retaliation check box and sits to its right, under the
+// double click attack move check box.
+static void initCheckCenteredHud()
+{
+	checkCenteredHud = nullptr;
+	GameWindow *source = checkRetaliation;
+	GameWindow *column = checkDoubleClickAttackMove;
+	if (source == nullptr || column == nullptr)
+		return;
+
+	GameWindow *parent = source->winGetParent();
+	if (parent == nullptr || column->winGetParent() != parent)
+		return;
+
+	WinInstanceData *src = source->winGetInstanceData();
+	WinInstanceData instData;
+	instData.init();
+	instData.m_style = src->m_style;
+	for (Int i = 0; i < MAX_DRAW_DATA; ++i)
+	{
+		instData.m_enabledDrawData[i] = src->m_enabledDrawData[i];
+		instData.m_disabledDrawData[i] = src->m_disabledDrawData[i];
+		instData.m_hiliteDrawData[i] = src->m_hiliteDrawData[i];
+	}
+	instData.m_enabledText = src->m_enabledText;
+	instData.m_disabledText = src->m_disabledText;
+	instData.m_hiliteText = src->m_hiliteText;
+	instData.m_imeCompositeText = src->m_imeCompositeText;
+	instData.m_imageOffset = src->m_imageOffset;
+	instData.m_font = src->m_font;
+	instData.m_headerTemplateName = src->m_headerTemplateName;
+
+	Int x, y, width, height, columnX, columnY;
+	source->winGetPosition( &x, &y );
+	source->winGetSize( &width, &height );
+	column->winGetPosition( &columnX, &columnY );
+	Int columnWidth, columnHeight;
+	column->winGetSize( &columnWidth, &columnHeight );
+
+	checkCenteredHud = TheWindowManager->gogoGadgetCheckbox( parent, source->winGetStatus(),
+		columnX, y, columnWidth, height, &instData, src->m_font, FALSE );
+	if (checkCenteredHud == nullptr)
+		return;
+
+	checkCenteredHud->winSetFont( source->winGetFont() );
+	GadgetCheckBoxSetText( checkCenteredHud, L"Centered HUD (wide screens)" );
+	checkCenteredHud->winSetTooltip( L"Keep the HUD and menus at their original 4:3 shape, centered on the screen." );
+	GadgetCheckBoxSetChecked( checkCenteredHud, TheGlobalData->m_hudScalingCentered );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1072,6 +1150,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	Color color =  GameMakeColor(255,255,255,255);
 
 	initLabelVersion();
+	initCheckCenteredHud();
 
 	// Choose an IP address, then initialize the IP combo box
 	UnsignedInt selectedIP = pref->getLANIPAddress();
