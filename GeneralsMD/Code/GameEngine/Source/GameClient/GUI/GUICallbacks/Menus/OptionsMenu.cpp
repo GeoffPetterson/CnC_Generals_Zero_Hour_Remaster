@@ -72,6 +72,11 @@
 #include "Common/GameUtility.h" // Remaster
 #include "Common/Player.h" // Remaster
 #include "GameClient/ControlBar.h" // Remaster
+#include "GameClient/GadgetListBox.h" // Remaster
+#include "GameClient/GadgetPushButton.h" // Remaster
+#include "GameClient/MetaEvent.h" // Remaster
+#include <algorithm> // Remaster
+#include <vector> // Remaster
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptEngine.h"
 #include "WWDownload/Registry.h"
@@ -1039,6 +1044,717 @@ static void initCheckCenteredHud()
 }
 
 //-------------------------------------------------------------------------------------------------
+// Remaster @feature Hotkeys panel. The game never shipped its keyboard options screen, so this one
+// is made in code inside the Options menu, like the advanced display panel it borrows its look from.
+// Changes are kept aside until Accept, which applies them and writes CommandMap.ini to the user
+// data folder (only the keys that differ from the defaults).
+//-------------------------------------------------------------------------------------------------
+struct HotkeyRow
+{
+	Bool header;
+	GameMessage::Type meta;
+};
+
+static GameWindow *hotkeysPanel = nullptr;
+static GameWindow *hotkeysList = nullptr;
+static GameWindow *hotkeysStatus = nullptr;
+static GameWindow *hotkeysButtonClear = nullptr;
+static GameWindow *hotkeysButtonReset = nullptr;
+static GameWindow *hotkeysButtonAccept = nullptr;
+static GameWindow *hotkeysButtonBack = nullptr;
+static GameWindow *buttonHotkeys = nullptr;
+static std::vector<MetaMap::Binding> hotkeysPending;
+static std::vector<HotkeyRow> hotkeysRows;
+static Int hotkeysCaptureRow = -1;
+static Bool hotkeysIgnoreSelect = FALSE;
+
+static const Int HOTKEYS_LAYOUT_WIDTH = 485;	// the advanced display panel at 800x600
+static const Int HOTKEYS_LAYOUT_HEIGHT = 492;
+static Int hotkeysPanelWidth = HOTKEYS_LAYOUT_WIDTH;
+static Int hotkeysPanelHeight = HOTKEYS_LAYOUT_HEIGHT;
+
+static Int hotkeysX( Int v ) { return v * hotkeysPanelWidth / HOTKEYS_LAYOUT_WIDTH; }
+static Int hotkeysY( Int v ) { return v * hotkeysPanelHeight / HOTKEYS_LAYOUT_HEIGHT; }
+
+static void copyWindowLook( WinInstanceData *dst, WinInstanceData *src )
+{
+	for (Int i = 0; i < MAX_DRAW_DATA; ++i)
+	{
+		dst->m_enabledDrawData[i] = src->m_enabledDrawData[i];
+		dst->m_disabledDrawData[i] = src->m_disabledDrawData[i];
+		dst->m_hiliteDrawData[i] = src->m_hiliteDrawData[i];
+	}
+	dst->m_enabledText = src->m_enabledText;
+	dst->m_disabledText = src->m_disabledText;
+	dst->m_hiliteText = src->m_hiliteText;
+	dst->m_imeCompositeText = src->m_imeCompositeText;
+	dst->m_imageOffset = src->m_imageOffset;
+	dst->m_font = src->m_font;
+	dst->m_headerTemplateName = src->m_headerTemplateName;
+}
+
+static void initInstanceDataFrom( WinInstanceData &instData, GameWindow *source, UnsignedInt status )
+{
+	instData.init();
+	instData.m_style = source->winGetInstanceData()->m_style;
+	instData.m_status = status;
+	copyWindowLook( &instData, source->winGetInstanceData() );
+}
+
+/// Give a window made by the gadget code the look of a window loaded from OptionsMenu.wnd.
+static void applyWindowLook( GameWindow *dst, GameWindow *src )
+{
+	if (dst == nullptr || src == nullptr)
+		return;
+	copyWindowLook( dst->winGetInstanceData(), src->winGetInstanceData() );
+	dst->winSetDrawFunc( src->winGetDrawFunc() );
+	dst->winSetFont( src->winGetFont() );
+	applyWindowLook( dst->winGetChild(), src->winGetChild() );	// slider thumb
+}
+
+static UnsignedInt visibleStatus( GameWindow *source )
+{
+	return source->winGetStatus() & ~WIN_STATUS_HIDDEN;
+}
+
+static GameWindow *makeHotkeysButton( GameWindow *source, Int x, Int y, Int width, Int height, const wchar_t *text )
+{
+	WinInstanceData instData;
+	initInstanceDataFrom( instData, source, visibleStatus( source ) );
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton( hotkeysPanel, visibleStatus( source ),
+		x, y, width, height, &instData, source->winGetFont(), FALSE );
+	if (button)
+	{
+		button->winSetFont( source->winGetFont() );
+		GadgetButtonSetText( button, text );
+	}
+	return button;
+}
+
+static GameWindow *makeHotkeysText( GameWindow *source, Int x, Int y, Int width, Int height )
+{
+	WinInstanceData instData;
+	initInstanceDataFrom( instData, source, visibleStatus( source ) );
+	TextData textData;
+	memset( &textData, 0, sizeof(textData) );
+	if (const TextData *srcText = (const TextData *)source->winGetUserData())
+	{
+		textData.centered = srcText->centered;
+		textData.centeredVertically = srcText->centeredVertically;
+		textData.leftMargin = srcText->leftMargin;
+		textData.topMargin = srcText->topMargin;
+	}
+	GameWindow *text = TheWindowManager->gogoGadgetStaticText( hotkeysPanel, visibleStatus( source ),
+		x, y, width, height, &instData, &textData, source->winGetFont(), FALSE );
+	if (text)
+		text->winSetFont( source->winGetFont() );
+	return text;
+}
+
+static Bool isHotkeyListed( const MetaMapRec *map )
+{
+	if (map->m_displayName.isEmpty())
+		return FALSE;
+	if ((map->m_usableIn & COMMANDUSABLE_GAME) == 0)
+		return FALSE;
+	if (map->m_category == CATEGORY_DEBUG)
+		return FALSE;
+	const char *name = MetaMap::getMetaTypeName( map->m_meta );
+	if (name == nullptr || strncmp( name, "END_", 4 ) == 0)
+		return FALSE;
+	// Commands held on a bare modifier (force attack on Ctrl, waypoints on Alt...) stay as they are.
+	MetaMap::Binding def;
+	if (TheMetaMap->getDefaultBinding( map->m_meta, def ) && def.key == MK_NONE && def.modState != NONE)
+		return FALSE;
+	return TRUE;
+}
+
+static bool compareHotkeyRecs( const MetaMapRec *a, const MetaMapRec *b )
+{
+	if (a->m_category != b->m_category)
+		return a->m_category < b->m_category;
+	return a->m_meta < b->m_meta;
+}
+
+static const wchar_t *getHotkeyCategoryTitle( MappableKeyCategories category )
+{
+	switch (category)
+	{
+		case CATEGORY_CONTROL: return L"Control";
+		case CATEGORY_INFORMATION: return L"Information";
+		case CATEGORY_INTERFACE: return L"Interface";
+		case CATEGORY_SELECTION: return L"Selection";
+		case CATEGORY_TAUNT: return L"Taunts";
+		case CATEGORY_TEAM: return L"Control groups";
+		default: return L"Other";
+	}
+}
+
+static MetaMap::Binding *findPendingBinding( GameMessage::Type meta )
+{
+	for (size_t i = 0; i < hotkeysPending.size(); ++i)
+		if (hotkeysPending[i].meta == meta)
+			return &hotkeysPending[i];
+	return nullptr;
+}
+
+/// The END_ command that goes with a BEGIN_ command (camera rotate and zoom keys), if any.
+static MetaMap::Binding *findPairedEndBinding( GameMessage::Type meta )
+{
+	const char *name = MetaMap::getMetaTypeName( meta );
+	if (name == nullptr || strncmp( name, "BEGIN_", 6 ) != 0)
+		return nullptr;
+	AsciiString endName( "END_" );
+	endName.concat( name + 6 );
+	for (size_t i = 0; i < hotkeysPending.size(); ++i)
+	{
+		const char *other = MetaMap::getMetaTypeName( hotkeysPending[i].meta );
+		if (other && strcmp( endName.str(), other ) == 0)
+			return &hotkeysPending[i];
+	}
+	return nullptr;
+}
+
+static UnicodeString getHotkeyCommandName( GameMessage::Type meta )
+{
+	const MetaMapRec *map = TheMetaMap->findMetaMapRec( meta );
+	if (map && !map->m_displayName.isEmpty() && !map->m_displayName.startsWith( L"MISSING:" ))
+		return map->m_displayName;
+
+	// No translated name (the stock game has none for bookmarks 5 to 8): make one from the INI name.
+	UnicodeString name;
+	const char *iniName = MetaMap::getMetaTypeName( meta );
+	if (iniName == nullptr)
+		return name;
+	if (strncmp( iniName, "SAVE_VIEW", 9 ) == 0)
+	{
+		name.format( L"Set Bookmark %hs", iniName + 9 );
+		return name;
+	}
+	if (strncmp( iniName, "VIEW_VIEW", 9 ) == 0)
+	{
+		name.format( L"View Bookmark %hs", iniName + 9 );
+		return name;
+	}
+	AsciiString pretty;
+	for (const char *c = iniName; *c; ++c)
+	{
+		char ch = (*c == '_') ? ' ' : *c;
+		if (c != iniName && ch >= 'A' && ch <= 'Z')
+			ch = ch - 'A' + 'a';
+		pretty.concat( ch );
+	}
+	name.translate( pretty );
+	return name;
+}
+
+static void unbindPending( MetaMap::Binding *binding )
+{
+	if (binding == nullptr)
+		return;
+	binding->key = MK_NONE;
+	binding->modState = NONE;
+	if (MetaMap::Binding *end = findPairedEndBinding( binding->meta ))
+	{
+		end->key = MK_NONE;
+		end->modState = NONE;
+	}
+}
+
+static void setHotkeysStatus( const UnicodeString &text )
+{
+	if (hotkeysStatus)
+		GadgetStaticTextSetText( hotkeysStatus, text );
+}
+
+static void refreshHotkeyKeys()
+{
+	const Color keyColor = GameMakeColor( 160, 200, 255, 255 );
+	const Color unboundColor = GameMakeColor( 128, 128, 128, 255 );
+	const Color captureColor = GameMakeColor( 255, 220, 64, 255 );
+
+	for (size_t row = 0; row < hotkeysRows.size(); ++row)
+	{
+		if (hotkeysRows[row].header)
+			continue;
+		if ((Int)row == hotkeysCaptureRow)
+		{
+			GadgetListBoxAddEntryText( hotkeysList, UnicodeString( L"Press a key..." ), captureColor, row, 1, TRUE );
+			continue;
+		}
+		const MetaMap::Binding *binding = findPendingBinding( hotkeysRows[row].meta );
+		UnicodeString text;
+		if (binding)
+			text = MetaMap::getBindingDisplayString( binding->key, binding->modState );
+		if (text.isEmpty())
+			GadgetListBoxAddEntryText( hotkeysList, UnicodeString( L"-" ), unboundColor, row, 1, TRUE );
+		else
+			GadgetListBoxAddEntryText( hotkeysList, text, keyColor, row, 1, TRUE );
+	}
+}
+
+static void fillHotkeysList()
+{
+	const Color headerColor = GameMakeColor( 230, 200, 80, 255 );
+	const Color nameColor = GameMakeColor( 255, 255, 255, 255 );
+
+	hotkeysIgnoreSelect = TRUE;
+	GadgetListBoxReset( hotkeysList );
+	hotkeysRows.clear();
+
+	std::vector<const MetaMapRec *> recs;
+	for (const MetaMapRec *map = TheMetaMap->getFirstMetaMapRec(); map; map = map->m_next)
+		if (isHotkeyListed( map ))
+			recs.push_back( map );
+	std::stable_sort( recs.begin(), recs.end(), compareHotkeyRecs );
+
+	const Int maxRows = GadgetListBoxGetListLength( hotkeysList );
+	Int lastCategory = -1;
+	for (size_t i = 0; i < recs.size() && (Int)hotkeysRows.size() + 2 <= maxRows; ++i)
+	{
+		const MetaMapRec *map = recs[i];
+		if ((Int)map->m_category != lastCategory)
+		{
+			lastCategory = map->m_category;
+			Int row = GadgetListBoxAddEntryText( hotkeysList, UnicodeString( getHotkeyCategoryTitle( map->m_category ) ), headerColor, -1, 0 );
+			GadgetListBoxAddEntryText( hotkeysList, UnicodeString::TheEmptyString, headerColor, row, 1 );
+			HotkeyRow header = { TRUE, GameMessage::MSG_INVALID };
+			hotkeysRows.push_back( header );
+		}
+		UnicodeString name( L"   " );
+		name.concat( getHotkeyCommandName( map->m_meta ) );
+		Int row = GadgetListBoxAddEntryText( hotkeysList, name, nameColor, -1, 0 );
+		GadgetListBoxAddEntryText( hotkeysList, UnicodeString::TheEmptyString, nameColor, row, 1 );
+		HotkeyRow entry = { FALSE, map->m_meta };
+		hotkeysRows.push_back( entry );
+	}
+
+	refreshHotkeyKeys();
+	hotkeysIgnoreSelect = FALSE;
+}
+
+static const UnicodeString &getHotkeysHelpText()
+{
+	static UnicodeString help( L"Click a command, then press its new key. Esc cancels." );
+	return help;
+}
+
+static void cancelHotkeyCapture()
+{
+	if (hotkeysCaptureRow < 0)
+		return;
+	hotkeysCaptureRow = -1;
+	refreshHotkeyKeys();
+	setHotkeysStatus( getHotkeysHelpText() );
+}
+
+static void beginHotkeyCapture( Int row )
+{
+	if (row < 0 || row >= (Int)hotkeysRows.size() || hotkeysRows[row].header)
+	{
+		cancelHotkeyCapture();
+		return;
+	}
+	hotkeysCaptureRow = row;
+	refreshHotkeyKeys();
+	UnicodeString text;
+	text.format( L"Press the new key for %ls. Esc cancels.", getHotkeyCommandName( hotkeysRows[row].meta ).str() );
+	setHotkeysStatus( text );
+	TheWindowManager->winSetFocus( hotkeysPanel );
+}
+
+static Bool usableInOverlaps( GameMessage::Type a, GameMessage::Type b )
+{
+	const MetaMapRec *mapA = TheMetaMap->findMetaMapRec( a );
+	const MetaMapRec *mapB = TheMetaMap->findMetaMapRec( b );
+	if (mapA == nullptr || mapB == nullptr)
+		return TRUE;
+	return (mapA->m_usableIn & mapB->m_usableIn) != 0;
+}
+
+/// Unbind every other command on the same key, modifiers and transition. Returns the first one's name.
+static void unbindHotkeyConflicts( const MetaMap::Binding &binding, const MetaMap::Binding *keep, UnicodeString &firstConflict )
+{
+	for (size_t i = 0; i < hotkeysPending.size(); ++i)
+	{
+		MetaMap::Binding &other = hotkeysPending[i];
+		if (&other == keep || other.meta == binding.meta)
+			continue;
+		if (other.key != binding.key || other.modState != binding.modState || other.transition != binding.transition)
+			continue;
+		if (!usableInOverlaps( other.meta, binding.meta ))
+			continue;
+		if (firstConflict.isEmpty())
+			firstConflict = getHotkeyCommandName( other.meta );
+		unbindPending( &other );
+	}
+}
+
+static void assignCapturedHotkey( MappableKeyType key, MappableKeyModState modState )
+{
+	const Int row = hotkeysCaptureRow;
+	hotkeysCaptureRow = -1;
+	MetaMap::Binding *binding = (row >= 0 && row < (Int)hotkeysRows.size()) ? findPendingBinding( hotkeysRows[row].meta ) : nullptr;
+	if (binding == nullptr)
+	{
+		refreshHotkeyKeys();
+		return;
+	}
+
+	binding->key = key;
+	binding->modState = modState;
+	MetaMap::Binding *end = findPairedEndBinding( binding->meta );
+	if (end)
+	{
+		end->key = key;
+		end->modState = modState;
+	}
+
+	UnicodeString conflict;
+	unbindHotkeyConflicts( *binding, end, conflict );
+	if (end)
+		unbindHotkeyConflicts( *end, binding, conflict );
+
+	refreshHotkeyKeys();
+
+	UnicodeString keyText = MetaMap::getBindingDisplayString( key, modState );
+	UnicodeString text;
+	if (conflict.isEmpty())
+		text.format( L"%ls is now on %ls.", getHotkeyCommandName( binding->meta ).str(), keyText.str() );
+	else
+		text.format( L"%ls: %ls. %ls is now unbound.", getHotkeyCommandName( binding->meta ).str(), keyText.str(), conflict.str() );
+	setHotkeysStatus( text );
+}
+
+static Bool isKnownMappableKey( Int key )
+{
+	for (const LookupListRec *rec = KeyNames; rec->name; ++rec)
+		if (rec->value == key)
+			return key != MK_NONE;
+	return FALSE;
+}
+
+static void closeHotkeysPanel()
+{
+	hotkeysCaptureRow = -1;
+	if (hotkeysPanel == nullptr)
+		return;
+	TheWindowManager->winUnsetModal( hotkeysPanel );
+	hotkeysPanel->winHide( TRUE );
+	TheWindowManager->winSetFocus( hotkeysPanel->winGetParent() );
+}
+
+static void showHotkeysPanel()
+{
+	if (hotkeysPanel == nullptr || TheMetaMap == nullptr)
+		return;
+
+	hotkeysPending.clear();
+	for (const MetaMapRec *map = TheMetaMap->getFirstMetaMapRec(); map; map = map->m_next)
+	{
+		MetaMap::Binding binding;
+		binding.meta = map->m_meta;
+		binding.key = map->m_key;
+		binding.transition = map->m_transition;
+		binding.modState = map->m_modState;
+		hotkeysPending.push_back( binding );
+	}
+
+	hotkeysCaptureRow = -1;
+	fillHotkeysList();
+	setHotkeysStatus( getHotkeysHelpText() );
+
+	hotkeysPanel->winHide( FALSE );
+	hotkeysPanel->winBringToTop();
+	TheWindowManager->winSetModal( hotkeysPanel );
+	TheWindowManager->winSetFocus( hotkeysPanel );
+}
+
+static void acceptHotkeys()
+{
+	for (size_t i = 0; i < hotkeysPending.size(); ++i)
+	{
+		MetaMapRec *map = TheMetaMap->findMetaMapRec( hotkeysPending[i].meta );
+		if (map == nullptr)
+			continue;
+		map->m_key = hotkeysPending[i].key;
+		map->m_modState = hotkeysPending[i].modState;
+		map->m_transition = hotkeysPending[i].transition;
+	}
+
+	if (!TheMetaMap->saveUserBindings())
+	{
+		UnicodeString text;
+		UnicodeString path;
+		path.translate( MetaMap::getUserBindingsPath() );
+		text.format( L"The keys work now, but could not be saved to %ls.", path.str() );
+		setHotkeysStatus( text );
+		return;
+	}
+	closeHotkeysPanel();
+}
+
+static WindowMsgHandledType HotkeysPanelInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
+{
+	if (msg != GWM_CHAR)
+		return MSG_IGNORED;
+
+	const Int key = (Int)mData1;
+	const UnsignedInt state = (UnsignedInt)mData2;
+	const Bool isModifierKey = key == KEY_LCTRL || key == KEY_RCTRL || key == KEY_LSHIFT || key == KEY_RSHIFT
+		|| key == KEY_LALT || key == KEY_RALT;
+
+	if (hotkeysCaptureRow >= 0)
+	{
+		if (key == KEY_ESC)
+		{
+			if (BitIsSet( state, KEY_STATE_UP ))
+				cancelHotkeyCapture();
+		}
+		else if (!isModifierKey && BitIsSet( state, KEY_STATE_DOWN ))
+		{
+			if (!isKnownMappableKey( key ))
+			{
+				setHotkeysStatus( UnicodeString( L"That key can't be used. Press another key, or Esc to cancel." ) );
+			}
+			else
+			{
+				Int modState = NONE;
+				if (state & KEY_STATE_CONTROL)
+					modState |= CTRL;
+				if (state & (KEY_STATE_LSHIFT | KEY_STATE_RSHIFT))
+					modState |= SHIFT;
+				if (state & KEY_STATE_ALT)
+					modState |= ALT;
+				assignCapturedHotkey( (MappableKeyType)key, (MappableKeyModState)modState );
+			}
+		}
+		return MSG_HANDLED;
+	}
+
+	if (key == KEY_ESC && BitIsSet( state, KEY_STATE_UP ))
+		closeHotkeysPanel();
+
+	// Keep every key away from the Options menu behind this panel.
+	return MSG_HANDLED;
+}
+
+static WindowMsgHandledType HotkeysPanelSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
+{
+	switch (msg)
+	{
+		case GWM_INPUT_FOCUS:
+			if (mData1 == TRUE)
+				*(Bool *)mData2 = TRUE;
+			return MSG_HANDLED;
+
+		case GLM_SELECTED:
+			if (!hotkeysIgnoreSelect && (GameWindow *)mData1 == hotkeysList)
+				beginHotkeyCapture( (Int)mData2 );
+			return MSG_HANDLED;
+
+		case GBM_SELECTED:
+		{
+			GameWindow *control = (GameWindow *)mData1;
+			if (control == hotkeysButtonBack)
+			{
+				closeHotkeysPanel();
+			}
+			else if (control == hotkeysButtonAccept)
+			{
+				acceptHotkeys();
+			}
+			else if (control == hotkeysButtonReset)
+			{
+				hotkeysCaptureRow = -1;
+				for (size_t i = 0; i < hotkeysPending.size(); ++i)
+				{
+					MetaMap::Binding def;
+					if (TheMetaMap->getDefaultBinding( hotkeysPending[i].meta, def ))
+						hotkeysPending[i] = def;
+				}
+				refreshHotkeyKeys();
+				setHotkeysStatus( UnicodeString( L"Back to the game's default keys. Accept keeps this." ) );
+			}
+			else if (control == hotkeysButtonClear)
+			{
+				Int row = -1;
+				GadgetListBoxGetSelected( hotkeysList, &row );
+				hotkeysCaptureRow = -1;
+				if (row >= 0 && row < (Int)hotkeysRows.size() && !hotkeysRows[row].header)
+				{
+					unbindPending( findPendingBinding( hotkeysRows[row].meta ) );
+					UnicodeString text;
+					text.format( L"%ls is now unbound.", getHotkeyCommandName( hotkeysRows[row].meta ).str() );
+					setHotkeysStatus( text );
+				}
+				else
+				{
+					setHotkeysStatus( UnicodeString( L"Click a command first, then Clear unbinds it." ) );
+				}
+				refreshHotkeyKeys();
+			}
+			TheWindowManager->winSetFocus( hotkeysPanel );
+			return MSG_HANDLED;
+		}
+	}
+	return MSG_IGNORED;
+}
+
+/// Find the advanced panel's title: a direct child static text, centered if there is one.
+static GameWindow *findPanelTitle( GameWindow *parent )
+{
+	GameWindow *anyText = nullptr;
+	for (GameWindow *child = parent ? parent->winGetChild() : nullptr; child; child = child->winGetNext())
+	{
+		if (!BitIsSet( child->winGetStyle(), GWS_STATIC_TEXT ))
+			continue;
+		if (BitIsSet( child->winGetStatus(), WIN_STATUS_WRAP_CENTERED ))
+			return child;
+		if (anyText == nullptr)
+			anyText = child;
+	}
+	return anyText;
+}
+
+static void placeHotkeysButton()
+{
+	// The unused ButtonKeyboardOptions sits off the menu; it goes at the right end of the
+	// "Control Options" heading, above the double click check box.
+	buttonHotkeys = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:ButtonKeyboardOptions" ) );
+	GameWindow *anchor = checkDoubleClickAttackMove;
+	if (buttonHotkeys == nullptr || anchor == nullptr || hotkeysPanel == nullptr)
+	{
+		if (buttonHotkeys)
+			buttonHotkeys->winHide( TRUE );
+		return;
+	}
+
+	Int anchorX, anchorY, anchorW, anchorH, parentX, parentY;
+	anchor->winGetScreenPosition( &anchorX, &anchorY );
+	anchor->winGetSize( &anchorW, &anchorH );
+	buttonHotkeys->winGetParent()->winGetScreenPosition( &parentX, &parentY );
+
+	// At 800x600 the check box is 246x24 at y 302 and the heading row runs from y 273 to 297.
+	const Int width = 150 * anchorW / 246;
+	const Int height = anchorH;
+	const Int y = anchorY - 28 * anchorH / 24;
+	buttonHotkeys->winSetPosition( anchorX + anchorW - width - parentX, y - parentY );
+	buttonHotkeys->winSetSize( width, height );
+	if (ButtonAdvancedAccept)
+		buttonHotkeys->winSetFont( ButtonAdvancedAccept->winGetFont() );
+	GadgetButtonSetText( buttonHotkeys, UnicodeString( L"Hotkeys..." ) );
+	buttonHotkeys->winSetTooltip( UnicodeString( L"Change the keys for commands and control groups." ) );
+	buttonHotkeys->winHide( FALSE );
+	buttonHotkeys->winBringToTop();
+}
+
+static void initHotkeysPanel()
+{
+	hotkeysPanel = nullptr;
+	hotkeysList = nullptr;
+	hotkeysStatus = nullptr;
+	hotkeysButtonClear = hotkeysButtonReset = hotkeysButtonAccept = hotkeysButtonBack = nullptr;
+	hotkeysRows.clear();
+	hotkeysPending.clear();
+	hotkeysCaptureRow = -1;
+
+	GameWindow *sourcePanel = WinAdvancedDisplay;
+	GameWindow *sourceButton = ButtonAdvancedAccept;
+	GameWindow *sourceTitle = findPanelTitle( sourcePanel );
+	ComboBoxData *comboData = comboBoxResolution ? (ComboBoxData *)comboBoxResolution->winGetUserData() : nullptr;
+	GameWindow *sourceList = comboData ? comboData->listBox : nullptr;
+	if (sourcePanel == nullptr || sourceButton == nullptr || sourceTitle == nullptr || sourceList == nullptr || TheMetaMap == nullptr)
+	{
+		placeHotkeysButton();
+		return;
+	}
+
+	Int panelX, panelY;
+	sourcePanel->winGetPosition( &panelX, &panelY );
+	sourcePanel->winGetSize( &hotkeysPanelWidth, &hotkeysPanelHeight );
+
+	WinInstanceData panelData;
+	initInstanceDataFrom( panelData, sourcePanel, visibleStatus( sourcePanel ) | WIN_STATUS_HIDDEN );
+	hotkeysPanel = TheWindowManager->winCreate( sourcePanel->winGetParent(), visibleStatus( sourcePanel ) | WIN_STATUS_HIDDEN,
+		panelX, panelY, hotkeysPanelWidth, hotkeysPanelHeight, HotkeysPanelSystem, &panelData );
+	if (hotkeysPanel == nullptr)
+	{
+		placeHotkeysButton();
+		return;
+	}
+	hotkeysPanel->winSetDrawFunc( sourcePanel->winGetDrawFunc() );
+	hotkeysPanel->winSetInputFunc( HotkeysPanelInput );
+
+	// Title and the line under it.
+	GameWindow *title = makeHotkeysText( sourceTitle, hotkeysX( 11 ), hotkeysY( 6 ), hotkeysX( 463 ), hotkeysY( 28 ) );
+	if (title)
+		GadgetStaticTextSetText( title, UnicodeString( L"Hotkeys" ) );
+	GameWindow *sourceLine = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:AdvanceOptionsLine" ) );
+	if (sourceLine)
+	{
+		WinInstanceData lineData;
+		initInstanceDataFrom( lineData, sourceLine, visibleStatus( sourceLine ) );
+		Int lineW, lineH;
+		sourceLine->winGetSize( &lineW, &lineH );
+		GameWindow *line = TheWindowManager->winCreate( hotkeysPanel, visibleStatus( sourceLine ),
+			0, hotkeysY( 37 ), hotkeysPanelWidth, lineH > 0 ? lineH : 1, nullptr, &lineData );
+		if (line)
+			line->winSetDrawFunc( sourceLine->winGetDrawFunc() );
+	}
+
+	// The command list: name and key columns, with the look of the resolution drop down list.
+	{
+		const UnsignedInt status = WIN_STATUS_ENABLED | (sourceList->winGetStatus() & WIN_STATUS_IMAGE);
+		WinInstanceData listData;
+		initInstanceDataFrom( listData, sourceList, status );
+		ListboxData listbox;
+		memset( &listbox, 0, sizeof(listbox) );
+		listbox.listLength = 400;
+		listbox.columns = 2;
+		listbox.columnWidthPercentage = NEW Int[2];	// freed by the list box
+		listbox.columnWidthPercentage[0] = 64;
+		listbox.columnWidthPercentage[1] = 36;
+		listbox.scrollBar = TRUE;
+		listbox.forceSelect = TRUE;
+		listbox.audioFeedback = TRUE;
+		hotkeysList = TheWindowManager->gogoGadgetListBox( hotkeysPanel, status,
+			hotkeysX( 12 ), hotkeysY( 46 ), hotkeysX( 461 ), hotkeysY( 374 ), &listData, &listbox, sourceList->winGetFont(), FALSE );
+		if (hotkeysList)
+		{
+			hotkeysList->winSetFont( sourceList->winGetFont() );
+			const ListboxData *srcParts = (const ListboxData *)sourceList->winGetUserData();
+			ListboxData *parts = (ListboxData *)hotkeysList->winGetUserData();
+			if (srcParts && parts)
+			{
+				applyWindowLook( parts->upButton, srcParts->upButton );
+				applyWindowLook( parts->downButton, srcParts->downButton );
+				applyWindowLook( parts->slider, srcParts->slider );
+			}
+		}
+	}
+
+	hotkeysStatus = makeHotkeysText( sourceTitle, hotkeysX( 12 ), hotkeysY( 424 ), hotkeysX( 461 ), hotkeysY( 26 ) );
+
+	const Int buttonY = hotkeysY( 453 );
+	const Int buttonW = hotkeysX( 112 );
+	const Int buttonH = hotkeysY( 32 );
+	hotkeysButtonClear = makeHotkeysButton( sourceButton, hotkeysX( 8 ), buttonY, buttonW, buttonH, L"Clear" );
+	hotkeysButtonReset = makeHotkeysButton( sourceButton, hotkeysX( 124 ), buttonY, buttonW, buttonH, L"Reset All" );
+	hotkeysButtonAccept = makeHotkeysButton( sourceButton, hotkeysX( 248 ), buttonY, buttonW, buttonH, L"Accept" );
+	hotkeysButtonBack = makeHotkeysButton( sourceButton, hotkeysX( 364 ), buttonY, buttonW, buttonH, L"Back" );
+
+	if (hotkeysList == nullptr || hotkeysButtonAccept == nullptr || hotkeysButtonBack == nullptr)
+	{
+		TheWindowManager->winDestroy( hotkeysPanel );
+		hotkeysPanel = nullptr;
+		hotkeysList = nullptr;
+	}
+
+	placeHotkeysButton();
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Initialize the options menu */
 //-------------------------------------------------------------------------------------------------
 void OptionsMenuInit( WindowLayout *layout, void *userData )
@@ -1170,6 +1886,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 	initLabelVersion();
 	initCheckCenteredHud();
+	initHotkeysPanel();
 
 	// Choose an IP address, then initialize the IP combo box
 	UnsignedInt selectedIP = pref->getLANIPAddress();
@@ -1760,7 +2477,8 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			}
 			else if ( controlID == buttonKeyboardOptionsMenu )
 			{
-				TheShell->push( "Menus/KeyboardOptionsMenu.wnd" );
+				// Remaster @feature This button now opens the Hotkeys panel made in initHotkeysPanel().
+				showHotkeysPanel();
 			}
 			else if(controlID == checkDrawAnchorID )
       {

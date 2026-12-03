@@ -650,6 +650,10 @@ void MetaEventTranslator::onKeyPressed(GameMessageDisposition &disp, Int systemK
 		if (!isMessageUsable(map->m_usableIn))
 			continue;
 
+		// Remaster @fix A command with neither a key nor a modifier is unbound and must never fire.
+		if (map->m_key == MK_NONE && map->m_modState == NONE)
+			continue;
+
 		const Bool isMatchingKeyCombo = map->m_key == keyType && map->m_modState == keyModState;
 		const Bool isMatchingTransitionUp = map->m_transition == UP && (systemKeyState & KEY_STATE_UP) != 0;
 		const Bool isMatchingTransitionDown = map->m_transition == DOWN && (systemKeyState & KEY_STATE_DOWN) != 0;
@@ -1094,7 +1098,10 @@ void MetaMap::generateRemasterMetaMap()
 
 		MetaMapRec *view = findMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_VIEW_TEAM0 + i));
 		if (view && view->m_key == digit && view->m_modState == ALT)
+		{
 			view->m_key = MK_NONE;
+			view->m_modState = NONE;
+		}
 
 		setRemasterTeamMapping(getMetaMapRec((GameMessage::Type)(GameMessage::MSG_META_SELECT_TEAM10 + i)),
 			digit, ALT, L"Select Group A%d", L"Select the units in control group A%d. Press twice to look at them.", i);
@@ -1196,6 +1203,21 @@ static const char *findLookupName(const LookupListRec *list, Int value)
 Bool MetaMap::saveUserBindings() const
 {
 	const AsciiString path = getUserBindingsPath();
+
+	Bool anyChanged = FALSE;
+	for (const MetaMapRec *map = m_metaMaps; map && !anyChanged; map = map->m_next)
+	{
+		Binding def;
+		anyChanged = !getDefaultBinding(map->m_meta, def) ||
+			def.key != map->m_key || def.modState != map->m_modState || def.transition != map->m_transition;
+	}
+	if (!anyChanged)
+	{
+		// Nothing differs from the defaults, so no user file is needed.
+		remove(path.str());
+		return TRUE;
+	}
+
 	FILE *fp = fopen(path.str(), "w");
 	if (fp == nullptr)
 		return FALSE;
@@ -1251,6 +1273,21 @@ UnicodeString MetaMap::getBindingDisplayString(MappableKeyType key, MappableKeyM
 		AsciiString numpad("Numpad ");
 		numpad.concat(name.str() + 2);
 		name = numpad;
+	}
+	else if (name.getLength() > 1 && !(name.getCharAt(0) == 'F' && name.getCharAt(1) >= '0' && name.getCharAt(1) <= '9'))
+	{
+		// "SPACE" reads better as "Space"; single letters and F-keys stay as they are.
+		AsciiString pretty;
+		for (Int i = 0; i < name.getLength(); ++i)
+		{
+			char ch = name.getCharAt(i);
+			if (ch == '_')
+				ch = ' ';
+			else if (i > 0 && ch >= 'A' && ch <= 'Z')
+				ch = ch - 'A' + 'a';
+			pretty.concat(ch);
+		}
+		name = pretty;
 	}
 
 	UnicodeString uName;
