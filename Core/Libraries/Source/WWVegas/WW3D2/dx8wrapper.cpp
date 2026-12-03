@@ -83,6 +83,10 @@
 #include <Utility/bit_adapter.h>
 
 #include "shdlib.h"
+#include "Renderer.h"
+#ifdef RTS_HAS_D3D11
+#include "D3D11/d3d8on11.h"
+#endif
 
 const int DEFAULT_RESOLUTION_WIDTH = 640;
 const int DEFAULT_RESOLUTION_HEIGHT = 480;
@@ -106,6 +110,7 @@ int DX8Wrapper_PreserveFPU = 0;
 
 static HWND						_Hwnd															= nullptr;
 bool								DX8Wrapper::IsInitted									= false;
+bool								DX8Wrapper::UsingD3D11									= false;
 bool								DX8Wrapper::_EnableTriangleDraw						= true;
 
 int								DX8Wrapper::CurRenderDevice							= -1;
@@ -311,6 +316,20 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	Invalidate_Cached_Render_States();
 
 	if (!lite) {
+		UsingD3D11 = false;
+#ifdef RTS_HAS_D3D11
+		// Remaster @feature Modern renderer: a D3D8 implementation built on Direct3D 11. When it
+		// cannot start, the real d3d8.dll below takes over.
+		if (Renderer::Get_Requested_Backend() == RenderBackend_D3D11)
+		{
+			DbgHelpGuard dbgHelpGuard;
+			D3DInterface = D3D8On11_Create(D3D_SDK_VERSION);
+			UsingD3D11 = D3DInterface != nullptr;
+		}
+#endif
+	}
+
+	if (!lite && !D3DInterface) {
 		D3D8Lib = LoadLibrary("D3D8.DLL");
 
 		if (D3D8Lib == nullptr) return false;	// Return false at this point if init failed
@@ -337,6 +356,9 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 			Shutdown();
 			return(false);
 		}
+	}
+
+	if (!lite) {
 		IsInitted = true;
 
 		/*

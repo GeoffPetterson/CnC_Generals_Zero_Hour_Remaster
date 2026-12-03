@@ -233,6 +233,19 @@ set(WW3D2_SRC
     ww3dtrig.h
 )
 
+# Remaster @feature Modern renderer: the D3D8-on-D3D11 layer. Not available to the VC6 build.
+if(NOT IS_VS6_BUILD)
+    list(APPEND WW3D2_SRC
+        D3D11/d3d8on11.h
+        D3D11/d3d8on11_internal.h
+        D3D11/d3d8on11_shaders.h
+        D3D11/d3d8on11_device.cpp
+        D3D11/d3d8on11_direct3d.cpp
+        D3D11/d3d8on11_resources.cpp
+        D3D11/d3d8on11_shaders.cpp
+    )
+endif()
+
 add_library(corei_ww3d2 INTERFACE)
 
 target_sources(corei_ww3d2 INTERFACE ${WW3D2_SRC})
@@ -245,3 +258,8 @@ target_link_libraries(corei_ww3d2 INTERFACE
     core_wwlib
     core_wwmath
 )
+
+if(NOT IS_VS6_BUILD)
+    target_compile_definitions(corei_ww3d2 INTERFACE RTS_HAS_D3D11)
+    target_link_libraries(corei_ww3d2 INTERFACE d3d11 dxgi d3dcompiler)
+endif()

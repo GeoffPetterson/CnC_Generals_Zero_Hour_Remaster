@@ -1803,7 +1803,10 @@ Int TerrainShader8Stage::init()
 	ChipsetType res;
 
 	//this shader will also use the 2Stage shader for some of the passes so initialize it too.
-	if (terrainShader2Stage.init() && (res=W3DShaderManager::getChipset()) >= DC_TNT && res <= DC_GEFORCE2)
+	//It relies on how NVIDIA D3D8 drivers mapped 8 stages onto register combiners, so standard
+	//texture stage math (the D3D11 backend) renders it white. Use the 2 stage shader there.
+	if (terrainShader2Stage.init() && Renderer::Get_Backend() != RenderBackend_D3D11
+		&& (res=W3DShaderManager::getChipset()) >= DC_TNT && res <= DC_GEFORCE2)
 	{
 		W3DShaders[W3DShaderManager::ST_TERRAIN_BASE]=&terrainShader8Stage;
 		W3DShadersPassCount[W3DShaderManager::ST_TERRAIN_BASE]=1;

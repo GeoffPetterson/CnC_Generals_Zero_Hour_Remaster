@@ -84,18 +84,19 @@ bool Renderer::Init(void * window, bool lite)
         return true;
     }
 
-    // Remaster @feature The D3D11 backend is not built yet, so a DX11 request runs on DX8.
-    if (RequestedBackend != RenderBackend_DX8)
-    {
-        WWDEBUG_SAY(("Renderer: %s requested but not available, using DX8", Get_Backend_Name(RequestedBackend)));
-    }
-    ActiveBackend = RenderBackend_DX8;
-
     Init_D3D_To_WW3_Conversion();
     WWDEBUG_SAY(("Init DX8Wrapper"));
     if (!DX8Wrapper::Init(window, lite))
     {
         return false;
+    }
+
+    // Remaster @feature DX8Wrapper runs on the Direct3D 11 layer when it was requested and
+    // could start; otherwise it uses the real d3d8.dll.
+    ActiveBackend = DX8Wrapper::Is_Using_D3D11() ? RenderBackend_D3D11 : RenderBackend_DX8;
+    if (RequestedBackend != ActiveBackend)
+    {
+        WWDEBUG_SAY(("Renderer: %s requested but not available, using DX8", Get_Backend_Name(RequestedBackend)));
     }
 
     Initialized = true;

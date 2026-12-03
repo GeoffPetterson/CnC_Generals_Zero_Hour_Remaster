@@ -968,6 +968,7 @@ GlobalData::GlobalData()
 	m_cameraMaxZoomOutScale = 1.0f;
 	m_hudScalingCentered = FALSE;
 	m_useModernRenderer = FALSE;
+	m_rendererOverride = 0;
 
 	m_debugShowGraphicalFramerate = FALSE;
 

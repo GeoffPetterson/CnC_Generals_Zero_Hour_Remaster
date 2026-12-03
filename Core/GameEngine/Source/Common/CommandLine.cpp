@@ -826,6 +826,21 @@ Int parseNoShellMap(char *args[], int)
 	return 1;
 }
 
+// Remaster @feature -dx8 and -dx11 pick the renderer for this run, overriding Renderer in Options.ini.
+Int parseRendererDX8(char *args[], int)
+{
+	TheWritableGlobalData->m_rendererOverride = 1;
+	TheWritableGlobalData->m_useModernRenderer = FALSE;
+	return 1;
+}
+
+Int parseRendererDX11(char *args[], int)
+{
+	TheWritableGlobalData->m_rendererOverride = 2;
+	TheWritableGlobalData->m_useModernRenderer = TRUE;
+	return 1;
+}
+
 Int parseNoShaders(char *args[], int)
 {
 	TheWritableGlobalData->m_chipSetType = 1;	//force to a voodoo card which uses least amount of features.
@@ -1211,6 +1226,8 @@ static CommandLineParam paramsForEngineInit[] =
 	{ "-playStats", parsePlayStats },
 	{ "-mod", parseMod },
 	{ "-noshaders", parseNoShaders },
+	{ "-dx8", parseRendererDX8 },
+	{ "-dx11", parseRendererDX11 },
 	{ "-quickstart", parseQuickStart },
 	{ "-useWaveEditor", parseUseWaveEditor },
 

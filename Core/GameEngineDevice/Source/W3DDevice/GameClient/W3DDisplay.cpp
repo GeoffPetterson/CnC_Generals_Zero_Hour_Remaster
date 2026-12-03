@@ -842,6 +842,11 @@ void W3DDisplay::init()
 		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK)
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 
+		// Remaster @feature The Direct3D 11 renderer runs the fixed function paths until its
+		// shader translator lands. Classify it like a GeForce2: multi-texture, no pixel shaders.
+		if (Renderer::Get_Backend() == RenderBackend_D3D11 && TheGlobalData->m_chipSetType == DC_UNKNOWN)
+			TheWritableGlobalData->m_chipSetType = DC_GEFORCE2;
+
 		WW3D::Set_Prelit_Mode( WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS );
 		WW3D::Set_Collision_Box_Display_Mask(0x00);	///<set to 0xff to make collision boxes visible
 		WW3D::Enable_Static_Sort_Lists(true);
@@ -3064,7 +3069,7 @@ VideoBuffer*	W3DDisplay::createVideoBuffer()
 		}
 	}
 	// on low mem machines, render every video in 16bit
-	if (TheGameLODManager && (!TheGameLODManager->didMemPass() || W3DShaderManager::getChipset() == DC_GEFORCE2))
+	if (TheGameLODManager && (!TheGameLODManager->didMemPass() || (W3DShaderManager::getChipset() == DC_GEFORCE2 && Renderer::Get_Backend() != RenderBackend_D3D11)))
 		format = VideoBuffer::TYPE_R5G6B5;
 
 	W3DVideoBuffer *buffer = NEW W3DVideoBuffer( format );

@@ -288,6 +288,8 @@ public:
 	static void Set_Borderless(bool borderless) { IsBorderless = borderless; }
 	static bool Is_Borderless() { return IsBorderless; }
 	static bool Is_Initted() { return IsInitted; }
+	// Remaster @feature True when the D3D8 interface runs on the Direct3D 11 layer.
+	static bool Is_Using_D3D11() { return UsingD3D11; }
 
 	static bool Has_Stencil ();
 	static void Get_Format_Name(unsigned int format, StringClass *tex_format);
@@ -638,6 +640,7 @@ protected:
 	static D3DMATRIX						DX8Transforms[D3DTS_WORLD+1];
 
 	static bool								IsInitted;
+	static bool								UsingD3D11;
 	static bool								IsDeviceLost;
 	static void *							Hwnd;
 	static unsigned						_MainThreadID;

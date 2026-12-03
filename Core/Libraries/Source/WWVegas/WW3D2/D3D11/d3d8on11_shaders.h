@@ -1,0 +1,48 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// Remaster @feature Modern renderer. Fixed function shader generation and FVF decoding.
+
+#pragma once
+
+struct ID3D10Blob;
+typedef ID3D10Blob ID3DBlob;
+
+namespace d3d8on11
+{
+
+struct VertexFormat
+{
+	bool rhw;
+	bool normal;
+	bool diffuse;
+	bool specular;
+	UINT normal_offset;
+	UINT diffuse_offset;
+	UINT specular_offset;
+	UINT tex_count;
+	UINT tex_size[8];
+	UINT tex_offset[8];
+	UINT stride;
+};
+
+bool Decode_FVF(DWORD fvf, VertexFormat & format);
+HRESULT Compile_Fixed_Function_Pixel_Shader(ID3D11Device * device, ID3D11PixelShader ** shader);
+HRESULT Compile_Fixed_Function_Vertex_Shader(ID3D11Device * device, const VertexFormat & format, ID3D11VertexShader ** shader, ID3DBlob ** bytecode);
+
+} // namespace d3d8on11
