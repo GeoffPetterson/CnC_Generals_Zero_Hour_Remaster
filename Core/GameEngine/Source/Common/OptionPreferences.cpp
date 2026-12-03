@@ -908,3 +908,76 @@ Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const
 	Real speed = (Real) atof(it->second.str());
 	return clamp(1.0f, speed, 1000.0f);
 }
+
+// Remaster @feature Window mode: "Fullscreen" (default), "Borderless" or "Windowed".
+OptionPreferences::WindowMode OptionPreferences::getWindowMode() const
+{
+	OptionPreferences::const_iterator it = find("WindowMode");
+	if (it == end())
+		return WindowMode_Fullscreen;
+
+	if (stricmp(it->second.str(), "Borderless") == 0)
+		return WindowMode_Borderless;
+	if (stricmp(it->second.str(), "Windowed") == 0)
+		return WindowMode_Windowed;
+	return WindowMode_Fullscreen;
+}
+
+const char* OptionPreferences::getWindowModeName(WindowMode mode)
+{
+	switch (mode)
+	{
+	case WindowMode_Borderless: return "Borderless";
+	case WindowMode_Windowed: return "Windowed";
+	default: return "Fullscreen";
+	}
+}
+
+// Remaster @feature Max render fps. Returns -1 when not set, 0 for uncapped.
+Int OptionPreferences::getMaxRenderFps() const
+{
+	OptionPreferences::const_iterator it = find("MaxRenderFps");
+	if (it == end() || it->second.isEmpty())
+		return -1;
+
+	if (stricmp(it->second.str(), "uncapped") == 0 || stricmp(it->second.str(), "off") == 0)
+		return 0;
+
+	Int fps = atoi(it->second.str());
+	if (fps <= 0)
+		return 0;
+	return clamp<Int>((Int)LOGICFRAMES_PER_SECOND, fps, 1000);
+}
+
+// Remaster @feature Single player game speed in percent, 100 is the normal speed.
+Int OptionPreferences::getGameSpeedPercent() const
+{
+	OptionPreferences::const_iterator it = find("GameSpeed");
+	if (it == end())
+		return 100;
+
+	Int speed = atoi(it->second.str());
+	return clamp<Int>(50, speed, 1000);
+}
+
+// Remaster @feature Horizontal camera field of view in degrees, 50 is the original.
+Real OptionPreferences::getCameraFieldOfView() const
+{
+	OptionPreferences::const_iterator it = find("CameraFOV");
+	if (it == end())
+		return 50.0f;
+
+	Real fov = (Real) atof(it->second.str());
+	return clamp(30.0f, fov, 100.0f);
+}
+
+// Remaster @feature How far the player can zoom out, in percent of the original max camera height.
+Real OptionPreferences::getCameraMaxZoomOutScale() const
+{
+	OptionPreferences::const_iterator it = find("CameraMaxZoomOut");
+	if (it == end())
+		return 1.0f;
+
+	Real percent = (Real) atof(it->second.str());
+	return clamp(100.0f, percent, 400.0f) / 100.0f;
+}

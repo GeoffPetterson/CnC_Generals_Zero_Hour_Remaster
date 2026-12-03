@@ -966,6 +966,12 @@ GlobalData::GlobalData()
 
 	m_gameWindowTransitionSpeedMultiplier = 1.0f;
 
+	m_borderlessWindow = FALSE;
+	m_userMaxRenderFps = -1;
+	m_userGameSpeedPercent = 100;
+	m_cameraFieldOfView = 50.0f;
+	m_cameraMaxZoomOutScale = 1.0f;
+
 	m_debugShowGraphicalFramerate = FALSE;
 
 	// By default, show all asserts.
@@ -1227,6 +1233,30 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_showMoneyPerMinute = optionPref.getShowMoneyPerMinute();
 	TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = optionPref.getGameWindowTransitionSpeedMultiplier();
 
+	// Remaster @feature Quality of life options
+	TheWritableGlobalData->m_userMaxRenderFps = optionPref.getMaxRenderFps();
+	TheWritableGlobalData->m_userGameSpeedPercent = optionPref.getGameSpeedPercent();
+	TheWritableGlobalData->m_cameraFieldOfView = optionPref.getCameraFieldOfView();
+	TheWritableGlobalData->m_cameraMaxZoomOutScale = optionPref.getCameraMaxZoomOutScale();
+
+	// The -win command line argument wins over the window mode option.
+	if (!TheWritableGlobalData->m_windowed || TheWritableGlobalData->m_borderlessWindow)
+	{
+		switch (optionPref.getWindowMode())
+		{
+		case OptionPreferences::WindowMode_Borderless:
+			TheWritableGlobalData->m_windowed = TRUE;
+			TheWritableGlobalData->m_borderlessWindow = TRUE;
+			break;
+		case OptionPreferences::WindowMode_Windowed:
+			TheWritableGlobalData->m_windowed = TRUE;
+			TheWritableGlobalData->m_borderlessWindow = FALSE;
+			break;
+		default:
+			break;
+		}
+	}
+
 	TheWritableGlobalData->m_antiAliasLevel = optionPref.getAntiAliasing();
 	TheWritableGlobalData->m_textureFilteringMode = optionPref.getTextureFilterMode();
 	TheWritableGlobalData->m_textureAnisotropyLevel = optionPref.getTextureAnisotropyLevel();
@@ -1250,6 +1280,13 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 
 	TheWritableGlobalData->m_xResolution = xres;
 	TheWritableGlobalData->m_yResolution = yres;
+
+	// Remaster @feature A borderless window always covers the whole monitor at its native resolution.
+	if (TheWritableGlobalData->m_borderlessWindow)
+	{
+		TheWritableGlobalData->m_xResolution = GetSystemMetrics(SM_CXSCREEN);
+		TheWritableGlobalData->m_yResolution = GetSystemMetrics(SM_CYSCREEN);
+	}
 }
 
 void GlobalData::parseCustomDefinition()

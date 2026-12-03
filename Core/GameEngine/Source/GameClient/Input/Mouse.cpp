@@ -1074,7 +1074,8 @@ Bool Mouse::canCapture() const
 	DEBUG_ASSERTCRASH(TheDisplay != nullptr, ("The Display is null"));
 	const Bool inInteractiveGame = TheGameLogic && TheGameLogic->isInInteractiveGame();
 
-	if (TheDisplay->getWindowed())
+	// Remaster @feature A borderless window behaves like fullscreen for cursor capture and edge scrolling.
+	if (TheDisplay->getWindowed() && !TheGlobalData->m_borderlessWindow)
 	{
 		if (inInteractiveGame)
 		{

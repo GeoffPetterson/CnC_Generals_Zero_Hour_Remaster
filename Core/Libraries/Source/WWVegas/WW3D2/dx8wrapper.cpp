@@ -114,6 +114,7 @@ int								DX8Wrapper::ResolutionHeight							= DEFAULT_RESOLUTION_HEIGHT;
 int								DX8Wrapper::BitDepth										= DEFAULT_BIT_DEPTH;
 int								DX8Wrapper::TextureBitDepth							= DEFAULT_TEXTURE_BIT_DEPTH;
 bool								DX8Wrapper::IsWindowed									= false;
+bool								DX8Wrapper::IsBorderless								= false;
 D3DFORMAT					DX8Wrapper::DisplayFormat	= D3DFMT_UNKNOWN;
 D3DMULTISAMPLE_TYPE DX8Wrapper::MultiSampleAntiAliasing	= DEFAULT_MSAA;
 
@@ -891,6 +892,27 @@ void DX8Wrapper::Get_Format_Name(unsigned int format, StringClass *tex_format)
 
 void DX8Wrapper::Resize_And_Position_Window()
 {
+	// Remaster @feature Borderless window: strip the frame and cover the monitor the window is on.
+	// If the resolution is smaller than the monitor, the window is centered on it.
+	if (IsWindowed && IsBorderless)
+	{
+		const LONG style = WS_POPUP | WS_VISIBLE | WS_SYSMENU | WS_MINIMIZEBOX;
+		::SetWindowLong(_Hwnd, GWL_STYLE, style);
+		::SetWindowLong(_Hwnd, GWL_EXSTYLE, ::GetWindowLong(_Hwnd, GWL_EXSTYLE) & ~(WS_EX_TOPMOST | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME));
+
+		MONITORINFO mi = {sizeof(MONITORINFO)};
+		GetMonitorInfo(MonitorFromWindow(_Hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
+		const int monitorWidth = mi.rcMonitor.right - mi.rcMonitor.left;
+		const int monitorHeight = mi.rcMonitor.bottom - mi.rcMonitor.top;
+		const int left = mi.rcMonitor.left + ((monitorWidth > ResolutionWidth) ? (monitorWidth - ResolutionWidth) / 2 : 0);
+		const int top = mi.rcMonitor.top + ((monitorHeight > ResolutionHeight) ? (monitorHeight - ResolutionHeight) / 2 : 0);
+
+		::SetWindowPos(_Hwnd, HWND_NOTOPMOST, left, top, ResolutionWidth, ResolutionHeight, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+
+		DEBUG_LOG(("Borderless window positioned to x:%d y:%d, resized to w:%d h:%d", left, top, ResolutionWidth, ResolutionHeight));
+		return;
+	}
+
 	// Get the current dimensions of the 'render area' of the window
 	RECT rect = { 0 };
 	::GetClientRect (_Hwnd, &rect);

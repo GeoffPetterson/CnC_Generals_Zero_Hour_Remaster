@@ -69,6 +69,11 @@ public:
 
 	Real getLogicFramePhase() const; ///< Get how far the current render step reaches into the current logic frame, in [0,1]. Used to interpolate render updates between logic updates.
 
+	// Remaster @feature Applies the MaxRenderFps and GameSpeed user options. baseLogicFps is the logic rate the game
+	// would run at by default (the skirmish game speed slider value or 30). Pass applyGameSpeed = false where the
+	// game speed must not change, such as in replays and the shell map.
+	void applyUserFrameRateSettings( Int baseLogicFps, Bool applyGameSpeed );
+
 protected:
 
 	FrameRateLimit m_frameRateLimit;

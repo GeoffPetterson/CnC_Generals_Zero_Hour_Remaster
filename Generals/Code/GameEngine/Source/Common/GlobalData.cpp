@@ -961,6 +961,12 @@ GlobalData::GlobalData()
 
 	m_gameWindowTransitionSpeedMultiplier = 1.0f;
 
+	m_borderlessWindow = FALSE;
+	m_userMaxRenderFps = -1;
+	m_userGameSpeedPercent = 100;
+	m_cameraFieldOfView = 50.0f;
+	m_cameraMaxZoomOutScale = 1.0f;
+
 	m_debugShowGraphicalFramerate = FALSE;
 
 	// By default, show all asserts.

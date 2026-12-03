@@ -233,7 +233,8 @@ void W3DView::setWidth(Int width)
 
 	//we want to maintain the same scale, so we'll need to adjust the fov.
 	//default W3D fov for full-screen is 50 degrees.
-	m_3DCamera->Set_View_Plane((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(50.0f),-1);
+	// Remaster @feature The base field of view comes from the CameraFOV option.
+	m_3DCamera->Set_View_Plane((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(TheGlobalData->m_cameraFieldOfView),-1);
 
 	m_cameraAreaConstraintsValid = false;
 	m_recalcCamera = true;
@@ -285,7 +286,7 @@ void W3DView::buildCameraPosition( Vector3& sourcePos, Vector3& targetPos )
 	if (m_useRealZoomCam) //WST 10/10/2002 Real Zoom using FOV
 	{
 		Real cappedZoom = clamp(MIN_CAPPED_ZOOM, zoom, 1.0f);
-		m_FOV = DEG_TO_RADF(50.0f) * cappedZoom * cappedZoom;
+		m_FOV = DEG_TO_RADF(TheGlobalData->m_cameraFieldOfView) * cappedZoom * cappedZoom;
 	}
 	else
 	{
@@ -628,7 +629,7 @@ Bool W3DView::isWithinCameraAreaConstraints() const
 Bool W3DView::isWithinCameraHeightConstraints() const
 {
 	const Bool isAboveMinHeight = m_currentHeightAboveGround >= m_minHeightAboveGround;
-	const Bool isBelowMaxHeight = m_currentHeightAboveGround <= m_maxHeightAboveGround;
+	const Bool isBelowMaxHeight = m_currentHeightAboveGround <= getUserMaxHeightAboveGround();
 	return isAboveMinHeight && (isBelowMaxHeight || !TheGlobalData->m_enforceMaxCameraHeight);
 }
 
@@ -3683,7 +3684,7 @@ void W3DView::cameraDisableRealZoomMode() //WST added 10/18/2002
 	m_useRealZoomCam = false;
 	m_FXPitch = 1.0f;	//Reset to default
 	//m_zoom = 1.0f;
-	m_FOV = DEG_TO_RADF(50.0f);
+	m_FOV = DEG_TO_RADF(TheGlobalData->m_cameraFieldOfView);
 	m_recalcCamera = true;
 	updateView();
 }

@@ -243,20 +243,29 @@ bool changeLogicTimeScale(FpsValueChange change)
 	}
 
 	logicTimeScaleFps = TheFramePacer->getLogicTimeScaleFps();
-	const UnsignedInt actualLogicTimeScaleFps = TheFramePacer->getActualLogicTimeScaleFps();
 	const Real actualLogicTimeScaleRatio = TheFramePacer->getActualLogicTimeScaleRatio();
 
 	UnicodeString message;
 
+	// Remaster @tweak Show the game speed as a percentage, which is easier to read than the logic fps.
+	const Int speedPercent = (Int)(actualLogicTimeScaleRatio * 100.0f + 0.5f);
 	if (TheFramePacer->isLogicTimeScaleEnabled())
 	{
-		message = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:SetLogicTimeScaleFps", L"Logic Time Scale FPS is %u (actual %u, ratio %.02f)",
-			logicTimeScaleFps, actualLogicTimeScaleFps, actualLogicTimeScaleRatio);
+		message = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:RemasterGameSpeed", L"Game speed %d%% (logic %u fps)",
+			speedPercent, logicTimeScaleFps);
 	}
 	else
 	{
-		message = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:SetUncappedLogicTimeScaleFps", L"Logic Time Scale FPS is uncapped (actual %u, ratio %.02f)",
-			actualLogicTimeScaleFps, actualLogicTimeScaleRatio);
+		const Int renderFps = TheFramePacer->getActualFramesPerSecondLimit();
+		if (renderFps >= (Int)RenderFpsPreset::UncappedFpsValue)
+		{
+			message = TheGameText->FETCH_OR_SUBSTITUTE("GUI:RemasterGameSpeedUncapped", L"Game speed uncapped (tied to the render frame rate)");
+		}
+		else
+		{
+			message = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:RemasterGameSpeedRender", L"Game speed %d%% (tied to the %d fps render limit)",
+				renderFps * 100 / LOGICFRAMES_PER_SECOND, renderFps);
+		}
 	}
 
 	TheInGameUI->messageNoFormat(message);

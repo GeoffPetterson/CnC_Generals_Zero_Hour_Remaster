@@ -882,6 +882,7 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 	if ( msg->getArgumentCount() >= 3 )
 		rankPoints = msg->getArgument( 2 )->integer;
 
+	Int baseLogicFps = LOGICFRAMES_PER_SECOND;
 	if ( msg->getArgumentCount() >= 4 )
 	{
 		Int maxFPS = msg->getArgument( 3 )->integer;
@@ -890,7 +891,12 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 		DEBUG_LOG(("Setting max FPS limit to %d FPS", maxFPS));
 		TheFramePacer->setFramesPerSecondLimit(maxFPS);
 		TheWritableGlobalData->m_useFpsLimit = true;
+		baseLogicFps = maxFPS;
 	}
+
+	// Remaster @feature Apply the MaxRenderFps and GameSpeed options. The game speed only applies to
+	// single player games. The skirmish game speed slider sets the base speed that GameSpeed scales.
+	TheFramePacer->applyUserFrameRateSettings(baseLogicFps, gameMode == GAME_SINGLE_PLAYER || gameMode == GAME_SKIRMISH);
 
 	// prepare for new game
 	prepareNewGame( gameMode, diff, rankPoints );

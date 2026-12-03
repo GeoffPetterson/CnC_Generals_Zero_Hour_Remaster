@@ -98,6 +98,7 @@ void View::init()
 	m_zoom = 1.0f;
 	m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight;
 	m_minHeightAboveGround = TheGlobalData->m_minCameraHeight;
+	m_FOV = DEG_TO_RADF(TheGlobalData->m_cameraFieldOfView); // Remaster @feature CameraFOV option
 	m_okToAdjustHeight = FALSE;
 
 	m_defaultAngle = DEG_TO_RADF(TheGlobalData->m_cameraYaw);
@@ -126,7 +127,22 @@ View *View::prependViewToList( View *list )
 
 void View::zoom( Real height )
 {
-	setHeightAboveGround(getHeightAboveGround() + height);
+	// Remaster @tweak Zoom in bigger steps when the camera is above the original max height,
+	// so the wider zoom range does not take many more mouse wheel turns.
+	const Real currentHeight = getHeightAboveGround();
+	if (m_maxHeightAboveGround > 0.0f && currentHeight > m_maxHeightAboveGround)
+	{
+		height *= currentHeight / m_maxHeightAboveGround;
+	}
+	setHeightAboveGround(currentHeight + height);
+}
+
+//-------------------------------------------------------------------------------------------------
+// Remaster @feature The player can zoom out further than the map's max camera height,
+// scaled by the CameraMaxZoomOut option. Scripted cameras keep using the original max height.
+Real View::getUserMaxHeightAboveGround() const
+{
+	return m_maxHeightAboveGround * TheGlobalData->m_cameraMaxZoomOutScale;
 }
 
 /**
@@ -202,7 +218,7 @@ void View::setHeightAboveGround(Real z)
 	// if our zoom is limited, we will stay within a predefined distance from the terrain
 	if( m_zoomLimited )
 	{
-		m_heightAboveGround = clamp(m_minHeightAboveGround, z, m_maxHeightAboveGround);
+		m_heightAboveGround = clamp(m_minHeightAboveGround, z, getUserMaxHeightAboveGround());
 	}
 	else
 	{

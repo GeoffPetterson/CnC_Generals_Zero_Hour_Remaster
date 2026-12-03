@@ -132,4 +132,18 @@ public:
 	Bool getShowMoneyPerMinute() const;
 
 	Real getGameWindowTransitionSpeedMultiplier() const;
+
+	// Remaster @feature Quality of life options
+	enum WindowMode CPP_11(: Int)
+	{
+		WindowMode_Fullscreen,
+		WindowMode_Borderless,
+		WindowMode_Windowed,
+	};
+	WindowMode getWindowMode() const;
+	static const char* getWindowModeName(WindowMode mode);
+	Int getMaxRenderFps() const;
+	Int getGameSpeedPercent() const;
+	Real getCameraFieldOfView() const;
+	Real getCameraMaxZoomOutScale() const;
 };

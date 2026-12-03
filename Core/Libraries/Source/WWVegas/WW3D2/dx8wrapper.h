@@ -284,6 +284,9 @@ public:
 	static void Do_Onetime_Device_Dependent_Shutdowns();
 
 	static bool Is_Device_Lost() { return IsDeviceLost; }
+	// Remaster @feature A borderless window is a windowed device in a frameless window that covers the monitor.
+	static void Set_Borderless(bool borderless) { IsBorderless = borderless; }
+	static bool Is_Borderless() { return IsBorderless; }
 	static bool Is_Initted() { return IsInitted; }
 
 	static bool Has_Stencil ();
@@ -647,6 +650,7 @@ protected:
 	static int								BitDepth;
 	static int								TextureBitDepth;
 	static bool								IsWindowed;
+	static bool								IsBorderless;
 	static D3DFORMAT					DisplayFormat;
 	static D3DMULTISAMPLE_TYPE	MultiSampleAntiAliasing;
 

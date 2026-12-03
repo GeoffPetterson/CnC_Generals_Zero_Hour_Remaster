@@ -240,3 +240,53 @@ Real FramePacer::getLogicFramePhase() const
 {
 	return m_logicFramePhase;
 }
+
+void FramePacer::applyUserFrameRateSettings( Int baseLogicFps, Bool applyGameSpeed )
+{
+	if (TheGlobalData == nullptr || TheGlobalData->m_headless)
+		return;
+
+	// Network games run at the rate the network decides.
+	if (TheNetwork != nullptr)
+		return;
+
+	const Int userMaxFps = TheGlobalData->m_userMaxRenderFps;
+	const Int speedPercent = applyGameSpeed ? TheGlobalData->m_userGameSpeedPercent : 100;
+
+	// Without the new options, keep the original behavior where the render fps limit is the game speed.
+	if (userMaxFps < 0 && speedPercent == 100)
+		return;
+
+	const Int uncapped = RenderFpsPreset::UncappedFpsValue;
+	const Bool baseUncapped = baseLogicFps >= 1000;
+
+	Int logicFps = baseUncapped ? uncapped : std::max(5, baseLogicFps * speedPercent / 100);
+
+	Int renderFps;
+	if (userMaxFps < 0)
+		renderFps = baseUncapped ? uncapped : baseLogicFps;
+	else if (userMaxFps == 0)
+		renderFps = uncapped;
+	else
+		renderFps = userMaxFps;
+
+	// The logic can not update more often than the render loop, so raise the render cap if needed.
+	if (logicFps > renderFps)
+		renderFps = logicFps;
+
+	setFramesPerSecondLimit(renderFps);
+	TheWritableGlobalData->m_useFpsLimit = (renderFps != uncapped);
+
+	if (logicFps >= renderFps)
+	{
+		// Logic runs once per render frame, as in the original game.
+		enableLogicTimeScale(FALSE);
+	}
+	else
+	{
+		setLogicTimeScaleFps(logicFps);
+		enableLogicTimeScale(TRUE);
+	}
+
+	DEBUG_LOG(("FramePacer::applyUserFrameRateSettings() - render fps %d, logic fps %d, time scale %d", renderFps, logicFps, (Int)isLogicTimeScaleEnabled()));
+}

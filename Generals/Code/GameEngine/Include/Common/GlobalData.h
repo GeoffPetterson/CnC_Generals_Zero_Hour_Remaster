@@ -432,6 +432,13 @@ public:
 	// TheSuperHackers @feature bobtista 28/06/2026 user-configurable speed multiplier for game window transitions
 	Real m_gameWindowTransitionSpeedMultiplier;
 
+	// Remaster @feature User options for window mode, frame rate, game speed and camera (Options.ini)
+	Bool m_borderlessWindow;					///< Run in a borderless window that covers the whole monitor
+	Int m_userMaxRenderFps;						///< User render fps cap. -1 = not set (original behavior), 0 = uncapped
+	Int m_userGameSpeedPercent;				///< Single player game speed in percent of the normal speed
+	Real m_cameraFieldOfView;					///< Horizontal camera field of view in degrees
+	Real m_cameraMaxZoomOutScale;			///< Scales the max camera height the player can zoom out to
+
 	Real m_shakeSubtleIntensity;			///< Intensity for shaking a camera with SHAKE_SUBTLE
 	Real m_shakeNormalIntensity;			///< Intensity for shaking a camera with SHAKE_NORMAL
 	Real m_shakeStrongIntensity;			///< Intensity for shaking a camera with SHAKE_STRONG
