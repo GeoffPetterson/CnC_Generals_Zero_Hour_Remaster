@@ -46,6 +46,35 @@ static D3DTRANSFORMSTATETYPE To_D3D_Transform(RenderTransform transform)
 
 static bool Initialized = false;
 static bool Lite = false;
+static RenderBackendType RequestedBackend = RenderBackend_DX8;
+static RenderBackendType ActiveBackend = RenderBackend_DX8;
+
+void Renderer::Set_Requested_Backend(RenderBackendType type)
+{
+    WWASSERT(!Initialized);
+    RequestedBackend = type;
+}
+
+RenderBackendType Renderer::Get_Requested_Backend()
+{
+    return RequestedBackend;
+}
+
+RenderBackendType Renderer::Get_Backend()
+{
+    return ActiveBackend;
+}
+
+const char * Renderer::Get_Backend_Name(RenderBackendType type)
+{
+    switch (type)
+    {
+    case RenderBackend_D3D11:
+        return "DX11";
+    default:
+        return "DX8";
+    }
+}
 
 bool Renderer::Init(void * window, bool lite)
 {
@@ -54,6 +83,13 @@ bool Renderer::Init(void * window, bool lite)
     {
         return true;
     }
+
+    // Remaster @feature The D3D11 backend is not built yet, so a DX11 request runs on DX8.
+    if (RequestedBackend != RenderBackend_DX8)
+    {
+        WWDEBUG_SAY(("Renderer: %s requested but not available, using DX8", Get_Backend_Name(RequestedBackend)));
+    }
+    ActiveBackend = RenderBackend_DX8;
 
     Init_D3D_To_WW3_Conversion();
     WWDEBUG_SAY(("Init DX8Wrapper"));

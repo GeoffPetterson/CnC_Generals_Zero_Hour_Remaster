@@ -60,6 +60,15 @@ enum RenderTransform
     RenderTransform_Projection
 };
 
+// Remaster @feature Graphics backend. DX8 is the original renderer. D3D11 is the modern
+// renderer, chosen with Renderer = DX11 in Options.ini. Init falls back to DX8 when the
+// requested backend cannot start.
+enum RenderBackendType
+{
+    RenderBackend_DX8,
+    RenderBackend_D3D11
+};
+
 // The interface holds only the methods that callers route through. The rest of
 // the DX8Wrapper API is called directly.
 
@@ -69,6 +78,12 @@ public:
     // Initialized in WW3D::Init and shut down in WW3D::Shutdown.
     static bool Init(void * window, bool lite);
     static void Shutdown();
+
+    // Remaster @feature Set before Init. Get_Backend reports the backend that actually started.
+    static void Set_Requested_Backend(RenderBackendType type);
+    static RenderBackendType Get_Requested_Backend();
+    static RenderBackendType Get_Backend();
+    static const char * Get_Backend_Name(RenderBackendType type);
 
     static int Get_Render_Device_Count();
     static int Get_Render_Device();

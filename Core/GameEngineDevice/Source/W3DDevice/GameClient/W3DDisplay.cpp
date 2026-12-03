@@ -837,6 +837,8 @@ void W3DDisplay::init()
 		{
 			SortingRendererClass::SetMinVertexBufferSize(1);
 		}
+		// Remaster @feature Pick the graphics backend before the device is created.
+		Renderer::Set_Requested_Backend( TheGlobalData->m_useModernRenderer ? RenderBackend_D3D11 : RenderBackend_DX8 );
 		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK)
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 

@@ -70,6 +70,15 @@
 #include "MiniDumper/MiniDumper.h"
 #endif
 
+// Remaster @fix Ask hybrid graphics laptops (NVIDIA Optimus, AMD switchable) to run the
+// game on the discrete GPU instead of the integrated one. The drivers look for these
+// exports in the executable.
+extern "C"
+{
+	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
+	__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+
 
 // GLOBALS ////////////////////////////////////////////////////////////////////
 HINSTANCE ApplicationHInstance = nullptr;  ///< our application instance
