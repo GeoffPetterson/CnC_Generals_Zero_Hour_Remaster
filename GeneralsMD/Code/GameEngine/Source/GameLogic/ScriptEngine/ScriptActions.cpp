@@ -7207,6 +7207,8 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			}
 			// Setting the fps limit doesn't do much good if we don't use it.  jba.
 			TheWritableGlobalData->m_useFpsLimit = true;
+			// Remaster @bugfix Treat the script fps limit as the base game speed for the MaxRenderFps and GameSpeed options.
+			TheFramePacer->setUserBaseLogicFps(TheFramePacer->getFramesPerSecondLimit());
 			return;
 
 		case ScriptAction::DISABLE_SPECIAL_POWER_DISPLAY:

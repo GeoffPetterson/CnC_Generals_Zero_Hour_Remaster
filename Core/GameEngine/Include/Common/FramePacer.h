@@ -73,6 +73,8 @@ public:
 	// would run at by default (the skirmish game speed slider value or 30). Pass applyGameSpeed = false where the
 	// game speed must not change, such as in replays and the shell map.
 	void applyUserFrameRateSettings( Int baseLogicFps, Bool applyGameSpeed );
+	void reapplyUserFrameRateSettings(); ///< Re-applies the user settings after game code reset the fps limit.
+	void setUserBaseLogicFps( Int baseLogicFps ); ///< Changes the base logic rate (for example from a script) and re-applies the user settings.
 
 protected:
 
@@ -88,6 +90,9 @@ protected:
 	Bool m_enableLogicTimeScale;
 	Bool m_isTimeFrozen;
 	Bool m_isGameHalted;
+
+	Int m_userBaseLogicFps; ///< Remaster: base logic rate the user settings were last applied with
+	Bool m_userApplyGameSpeed; ///< Remaster: whether the game speed option applies to the current game
 };
 
 extern FramePacer* TheFramePacer;

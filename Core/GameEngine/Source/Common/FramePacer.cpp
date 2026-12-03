@@ -43,6 +43,8 @@ FramePacer::FramePacer()
 	m_enableLogicTimeScale = FALSE;
 	m_isTimeFrozen = FALSE;
 	m_isGameHalted = FALSE;
+	m_userBaseLogicFps = LOGICFRAMES_PER_SECOND;
+	m_userApplyGameSpeed = FALSE;
 }
 
 FramePacer::~FramePacer()
@@ -241,8 +243,21 @@ Real FramePacer::getLogicFramePhase() const
 	return m_logicFramePhase;
 }
 
+void FramePacer::reapplyUserFrameRateSettings()
+{
+	applyUserFrameRateSettings(m_userBaseLogicFps, m_userApplyGameSpeed);
+}
+
+void FramePacer::setUserBaseLogicFps( Int baseLogicFps )
+{
+	applyUserFrameRateSettings(baseLogicFps, m_userApplyGameSpeed);
+}
+
 void FramePacer::applyUserFrameRateSettings( Int baseLogicFps, Bool applyGameSpeed )
 {
+	m_userBaseLogicFps = baseLogicFps;
+	m_userApplyGameSpeed = applyGameSpeed;
+
 	if (TheGlobalData == nullptr || TheGlobalData->m_headless)
 		return;
 
