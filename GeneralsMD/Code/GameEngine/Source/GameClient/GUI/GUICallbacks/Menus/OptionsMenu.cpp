@@ -69,6 +69,9 @@
 #include "GameNetwork/IPEnumeration.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
+#include "Common/GameUtility.h" // Remaster
+#include "Common/Player.h" // Remaster
+#include "GameClient/ControlBar.h" // Remaster
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptEngine.h"
 #include "WWDownload/Registry.h"
@@ -914,9 +917,25 @@ static void saveOptions()
 	if (hudScalingChanged)
 	{
 		TheHeaderTemplateManager->onResolutionChanged();
-		TheShell->recreateWindowLayouts();
+		// Rebuilding the shell screens during a match ends the match, so then only the HUD is rebuilt.
+		// The menus pick up the new layout the next time they open.
+		if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame())
+			TheShell->recreateWindowLayouts();
 		TheInGameUI->recreateControlBar();
 		TheInGameUI->refreshCustomUiResources();
+
+		// A new control bar starts empty and hidden; during a match, set it up for the player again.
+		if (TheGameLogic->isInGame() && !TheGameLogic->isInShellGame())
+		{
+			Player *player = rts::getObservedOrLocalPlayer_Safe();
+			if (player)
+			{
+				TheControlBar->setControlBarSchemeByPlayer(player);
+				TheControlBar->initSpecialPowershortcutBar(player);
+			}
+			TheControlBar->markUIDirty();
+			ShowControlBar(TRUE);
+		}
 	}
 
 	// MUST NEVER ADD ANOTHER OPTION HERE AT THE END !

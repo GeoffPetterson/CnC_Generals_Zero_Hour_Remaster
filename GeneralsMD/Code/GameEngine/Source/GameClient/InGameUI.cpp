@@ -2023,6 +2023,14 @@ void InGameUI::update()
 
 	GameWindow *moneyWin = TheWindowManager->winGetWindowFromId( nullptr, moneyWindowKey );
 	GameWindow *powerWin = TheWindowManager->winGetWindowFromId( nullptr, powerWindowKey );
+	// Remaster @fix Redraw the money text when the control bar was rebuilt (HudScaling change in a match).
+	static GameWindow *lastMoneyWin = nullptr;
+	if( moneyWin != lastMoneyWin )
+	{
+		lastMoney = ~0u;
+		lastIncome = ~0u;
+		lastMoneyWin = moneyWin;
+	}
 //	if( moneyWin == nullptr )
 //	{
 //		NameKeyType moneyWindowKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:MoneyDisplay" );
