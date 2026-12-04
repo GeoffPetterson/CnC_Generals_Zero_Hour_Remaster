@@ -168,6 +168,17 @@ char const * GameFileClass::Set_Name( char const *filename )
 
 	GameFileType fileType = getFileType(filename);
 
+	// Remaster @feature HD textures: with HDTextures on, the HD pack in the game's HDTextures folder
+	// is used ahead of every other copy of an image.
+	if( isImageFileType(fileType) && TheGlobalData && TheGlobalData->m_useHDTextures )
+	{
+		strlcpy( m_filePath, HD_TEXTURES_DIR_PATH TGA_DIR_PATH, ARRAY_SIZE(m_filePath) );
+		strlcat( m_filePath, filename, ARRAY_SIZE(m_filePath) );
+		m_fileExists = TheFileSystem->doesFileExist( m_filePath );
+		if( m_fileExists )
+			return m_filename;
+	}
+
 	// We need to be able to grab w3d's from a localization dir, since Germany hates exploding people units.
 	if( fileType == FILE_TYPE_W3D )
 	{

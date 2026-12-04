@@ -32,58 +32,76 @@
 
 
 //
-// TileData - no destructor.
-//
+Int TileData::s_pixelExtent = ORIGINAL_TILE_PIXEL_EXTENT;
+
+void TileData::setPixelExtent(Int extent)
+{
+	s_pixelExtent = (extent == MAX_TILE_PIXEL_EXTENT) ? MAX_TILE_PIXEL_EXTENT : ORIGINAL_TILE_PIXEL_EXTENT;
+}
 
 //
-// TileData - create a new texture tile .
+// TileData - create a new texture tile, with the full size data and its mips in one block.
 //
 TileData::TileData()
 {
-
+	m_extent = s_pixelExtent;
+	m_levelCount = 0;
+	Int total = 0;
+	for (Int width = m_extent; width >= 1; width /= 2)
+	{
+		total += width * width * TILE_BYTES_PER_PIXEL;
+		++m_levelCount;
+	}
+	UnsignedByte *data = NEW UnsignedByte[total];
+	memset(data, 0, total);
+	Int offset = 0;
+	Int width = m_extent;
+	for (Int i = 0; i < TILE_MIP_LEVELS; ++i)
+	{
+		if (i < m_levelCount)
+		{
+			m_levels[i] = data + offset;
+			offset += width * width * TILE_BYTES_PER_PIXEL;
+			width /= 2;
+		}
+		else
+		{
+			m_levels[i] = nullptr;
+		}
+	}
 }
 
-#define TILE_PIXEL_EXTENT_MIP1 32
-#define TILE_PIXEL_EXTENT_MIP2 16
-#define TILE_PIXEL_EXTENT_MIP3 8
-#define TILE_PIXEL_EXTENT_MIP4 4
-#define TILE_PIXEL_EXTENT_MIP5 2
-#define TILE_PIXEL_EXTENT_MIP6 1
+TileData::~TileData()
+{
+	delete [] m_levels[0];
+}
 
 Bool TileData::hasRGBDataForWidth(Int width)
 {
-	if (width == TILE_PIXEL_EXTENT) return(true);
-	if (width == TILE_PIXEL_EXTENT_MIP1) return(true);
-	if (width == TILE_PIXEL_EXTENT_MIP2) return(true);
-	if (width == TILE_PIXEL_EXTENT_MIP3) return(true);
-	if (width == TILE_PIXEL_EXTENT_MIP4) return(true);
-	if (width == TILE_PIXEL_EXTENT_MIP5) return(true);
-	if (width == TILE_PIXEL_EXTENT_MIP6) return(true);
+	for (Int i = 0; i < m_levelCount; ++i)
+	{
+		if (width == (m_extent >> i))
+			return(true);
+	}
 	return(false);
 }
 
 UnsignedByte * TileData::getRGBDataForWidth(Int width)
 {
+	for (Int i = 1; i < m_levelCount; ++i)
+	{
+		if (width == (m_extent >> i))
+			return(m_levels[i]);
+	}
 	// default
-	if (width == TILE_PIXEL_EXTENT_MIP1) return(m_tileDataMip32);
-	if (width == TILE_PIXEL_EXTENT_MIP2) return(m_tileDataMip16);
-	if (width == TILE_PIXEL_EXTENT_MIP3) return(m_tileDataMip8);
-	if (width == TILE_PIXEL_EXTENT_MIP4) return(m_tileDataMip4);
-	if (width == TILE_PIXEL_EXTENT_MIP5) return(m_tileDataMip2);
-	if (width == TILE_PIXEL_EXTENT_MIP6) return(m_tileDataMip1);
-	return(m_tileData);
+	return(m_levels[0]);
 }
 
 void TileData::updateMips()
 {
-	doMip(m_tileData, TILE_PIXEL_EXTENT, m_tileDataMip32);
-	doMip(m_tileDataMip32, TILE_PIXEL_EXTENT_MIP1, m_tileDataMip16);
-	doMip(m_tileDataMip16, TILE_PIXEL_EXTENT_MIP2, m_tileDataMip8);
-	doMip(m_tileDataMip8, TILE_PIXEL_EXTENT_MIP3, m_tileDataMip4);
-	doMip(m_tileDataMip4, TILE_PIXEL_EXTENT_MIP4, m_tileDataMip2);
-	doMip(m_tileDataMip2, TILE_PIXEL_EXTENT_MIP5, m_tileDataMip1);
+	for (Int i = 1; i < m_levelCount; ++i)
+		doMip(m_levels[i - 1], m_extent >> (i - 1), m_levels[i]);
 }
-
 
 void TileData::doMip(UnsignedByte *pHiRes, Int hiRow, UnsignedByte *pLoRes)
 {

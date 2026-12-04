@@ -1004,3 +1004,15 @@ Bool OptionPreferences::getUseModernRenderer() const
 	return !(stricmp(it->second.str(), "DX8") == 0 || stricmp(it->second.str(), "D3D8") == 0
 		|| stricmp(it->second.str(), "Original") == 0);
 }
+
+// Remaster @feature HDTextures = yes (the default) uses the HD texture pack in the game's HDTextures
+// folder when it is installed; no keeps the original textures. Applies on restart.
+Bool OptionPreferences::getUseHDTextures() const
+{
+	OptionPreferences::const_iterator it = find("HDTextures");
+	if (it == end())
+		return TRUE;
+
+	return stricmp(it->second.str(), "no") != 0 && stricmp(it->second.str(), "off") != 0
+		&& stricmp(it->second.str(), "0") != 0;
+}

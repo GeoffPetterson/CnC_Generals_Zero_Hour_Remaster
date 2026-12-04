@@ -973,6 +973,7 @@ GlobalData::GlobalData()
 	m_cameraMaxZoomOutScale = 1.0f;
 	m_hudScalingCentered = FALSE;
 	m_useModernRenderer = FALSE;
+	m_useHDTextures = TRUE;
 	m_rendererOverride = 0;
 
 	m_debugShowGraphicalFramerate = FALSE;
@@ -1246,6 +1247,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 		TheWritableGlobalData->m_useModernRenderer = TheWritableGlobalData->m_rendererOverride == 2;
 	else
 		TheWritableGlobalData->m_useModernRenderer = optionPref.getUseModernRenderer();
+	TheWritableGlobalData->m_useHDTextures = optionPref.getUseHDTextures();
 
 	// The -win command line argument wins over the window mode option.
 	if (!TheWritableGlobalData->m_windowed || TheWritableGlobalData->m_borderlessWindow)

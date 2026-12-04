@@ -84,6 +84,7 @@ typedef UnsignedByte FileInstance;
 #define W3D_DIR_PATH "Art/W3D/"					///< .w3d files live here
 #define TGA_DIR_PATH "Art/Textures/"		///< .tga texture files live here
 #define TERRAIN_TGA_DIR_PATH "Art/Terrain/"		///< terrain .tga texture files live here
+#define HD_TEXTURES_DIR_PATH "HDTextures/"		///< Remaster @feature HD texture pack, used ahead of the game's textures when HDTextures is on
 #define MAP_PREVIEW_DIR_PATH "%sMapPreviews/"	///< We need a common place we can copy the map previews to at runtime.
 #define USER_W3D_DIR_PATH "%sW3D/"					///< .w3d files live here
 #define USER_TGA_DIR_PATH "%sTextures/"		///< User .tga texture files live here

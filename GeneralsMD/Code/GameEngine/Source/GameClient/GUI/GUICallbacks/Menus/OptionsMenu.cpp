@@ -117,6 +117,8 @@ static GameWindow *		checkDoubleClickAttackMove		= nullptr;
 static GameWindow *		checkCenteredHud		= nullptr; // Remaster @feature HudScaling check box, made in code
 static GameWindow *		buttonRenderer		= nullptr; // Remaster @feature Renderer selector, made in code
 static Bool						rendererModern		= TRUE;
+static GameWindow *		buttonTextures		= nullptr; // Remaster @feature HD textures selector, made in code
+static Bool						texturesHD			= TRUE;
 
 static NameKeyType		sliderScrollSpeedID	= NAMEKEY_INVALID;
 static GameWindow *		sliderScrollSpeed		= nullptr;
@@ -235,6 +237,9 @@ static void setDefaults()
 	rendererModern = TRUE;
 	if (buttonRenderer)
 		GadgetButtonSetText( buttonRenderer, UnicodeString( L"DX11" ) );
+	texturesHD = TRUE;
+	if (buttonTextures)
+		GadgetButtonSetText( buttonTextures, UnicodeString( L"HD" ) );
 
 	//-------------------------------------------------------------------------------------------------
 	// provider type
@@ -867,6 +872,10 @@ static void saveOptions()
 	if (buttonRenderer)
 	{
 		(*pref)["Renderer"] = rendererModern ? "DX11" : "DX8";
+	}
+	if (buttonTextures)
+	{
+		(*pref)["HDTextures"] = texturesHD ? "yes" : "no";
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1805,16 +1814,13 @@ static GameWindow *findLabelAbove( GameWindow *control )
 	return best;
 }
 
-static void initRendererButton()
+/// A button with a label above it, made right of a combo box (the resolution or detail box).
+static GameWindow *makeComboSideButton( GameWindow *combo, const wchar_t *labelText, const wchar_t *tooltip )
 {
-	buttonRenderer = nullptr;
-	rendererModern = pref ? pref->getUseModernRenderer() : TRUE;
-
-	GameWindow *combo = comboBoxResolution;
 	GameWindow *sourceButton = ButtonAdvancedAccept;
 	GameWindow *bound = sliderGamma;
 	if (combo == nullptr || sourceButton == nullptr || bound == nullptr || combo->winGetParent() == nullptr)
-		return;
+		return nullptr;
 	GameWindow *parent = combo->winGetParent();
 
 	Int comboX, comboY, comboW, comboH, boundX, boundY, boundW, boundH, parentX, parentY;
@@ -1829,18 +1835,16 @@ static void initRendererButton()
 	const Int x = comboX + comboW + gap;
 	const Int width = boundX + boundW - x;
 	if (width < comboH * 2)
-		return;
+		return nullptr;
 
 	WinInstanceData instData;
 	initInstanceDataFrom( instData, sourceButton, visibleStatus( sourceButton ) );
-	buttonRenderer = TheWindowManager->gogoGadgetPushButton( parent, visibleStatus( sourceButton ),
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton( parent, visibleStatus( sourceButton ),
 		x - parentX, comboY - parentY, width, comboH, &instData, sourceButton->winGetFont(), FALSE );
-	if (buttonRenderer == nullptr)
-		return;
-	buttonRenderer->winSetFont( sourceButton->winGetFont() );
-	buttonRenderer->winSetTooltip( UnicodeString(
-		L"Graphics renderer. DX11 is the modern renderer, DX8 the original one. Applies the next time the game starts." ) );
-	updateRendererButton();
+	if (button == nullptr)
+		return nullptr;
+	button->winSetFont( sourceButton->winGetFont() );
+	button->winSetTooltip( UnicodeString( tooltip ) );
 
 	if (GameWindow *sourceLabel = findLabelAbove( combo ))
 	{
@@ -1863,9 +1867,34 @@ static void initRendererButton()
 		if (label)
 		{
 			label->winSetFont( sourceLabel->winGetFont() );
-			GadgetStaticTextSetText( label, UnicodeString( L"Renderer" ) );
+			GadgetStaticTextSetText( label, UnicodeString( labelText ) );
 		}
 	}
+	return button;
+}
+
+static void initRendererButton()
+{
+	rendererModern = pref ? pref->getUseModernRenderer() : TRUE;
+	buttonRenderer = makeComboSideButton( comboBoxResolution, L"Renderer",
+		L"Graphics renderer. DX11 is the modern renderer, DX8 the original one. Applies the next time the game starts." );
+	updateRendererButton();
+}
+
+// Remaster @feature HD textures selector: an HD/Original button right of the detail box, written to
+// Options.ini as HDTextures and applied the next time the game starts.
+static void updateTexturesButton()
+{
+	if (buttonTextures)
+		GadgetButtonSetText( buttonTextures, UnicodeString( texturesHD ? L"HD" : L"Original" ) );
+}
+
+static void initTexturesButton()
+{
+	texturesHD = pref ? pref->getUseHDTextures() : TRUE;
+	buttonTextures = makeComboSideButton( comboBoxDetail, L"Textures",
+		L"HD uses the HD texture pack when it is installed, Original the game's own textures. Applies the next time the game starts." );
+	updateTexturesButton();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2002,6 +2031,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	initCheckCenteredHud();
 	initHotkeysPanel();
 	initRendererButton();
+	initTexturesButton();
 
 	// Choose an IP address, then initialize the IP combo box
 	UnsignedInt selectedIP = pref->getLANIPAddress();
@@ -2532,6 +2562,11 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				rendererModern = !rendererModern;
 				updateRendererButton();
+			}
+			else if (control != nullptr && control == buttonTextures)
+			{
+				texturesHD = !texturesHD;
+				updateTexturesButton();
 			}
 			else if( controlID == buttonBack )
 			{

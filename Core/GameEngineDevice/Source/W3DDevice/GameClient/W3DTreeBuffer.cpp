@@ -435,7 +435,8 @@ public:
 void W3DTreeBuffer::updateTexture()
 {
 
-	const Int MAX_TEX_WIDTH = 2048;
+	// Remaster @feature HD terrain: 2048 for 64 pixel tiles, 4096 for 128 pixel tiles.
+	const Int MAX_TEX_WIDTH = 32*TILE_PIXEL_EXTENT;
 
 	Int i, j;
 	Int maxHeight = 0;
@@ -443,7 +444,7 @@ void W3DTreeBuffer::updateTexture()
 
 	REF_PTR_RELEASE(m_treeTexture);
 
-	Bool availableGrid[maxTilesPerRow][maxTilesPerRow];
+	Bool availableGrid[32][32];	// maxTilesPerRow is always 32
 	Int row, column;
 	for (row=0; row<maxTilesPerRow; row++) {
 		for (column=0; column<maxTilesPerRow; column++) {

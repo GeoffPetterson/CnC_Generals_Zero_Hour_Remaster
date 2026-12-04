@@ -148,4 +148,5 @@ public:
 	Real getCameraMaxZoomOutScale() const;
 	Bool getHudScalingCentered() const;
 	Bool getUseModernRenderer() const;
+	Bool getUseHDTextures() const;
 };

@@ -1063,6 +1063,7 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 
 	// get the file from the description in TheTerrainTypes
 	TerrainType *terrain = TheTerrainTypes->findTerrain( texClass->name );
+	Int sourceExtent = ORIGINAL_TILE_PIXEL_EXTENT;
 	char texturePath[ _MAX_PATH ];
 	if (terrain==nullptr)
 	{
@@ -1072,14 +1073,25 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 	}
 	else
 	{
-		snprintf( texturePath, ARRAY_SIZE(texturePath), "%s%s", TERRAIN_TGA_DIR_PATH, terrain->getTexture().str() );
-		theFile = TheFileSystem->openFile( texturePath, File::READ|File::BINARY);
+		// Remaster @feature HD terrain: with 128 pixel tiles the HD copy is used when there is one.
+		if (TILE_PIXEL_EXTENT != ORIGINAL_TILE_PIXEL_EXTENT)
+		{
+			snprintf( texturePath, ARRAY_SIZE(texturePath), "%s%s%s", HD_TEXTURES_DIR_PATH, TERRAIN_TGA_DIR_PATH, terrain->getTexture().str() );
+			theFile = TheFileSystem->openFile( texturePath, File::READ|File::BINARY);
+			if (theFile != nullptr)
+				sourceExtent = TILE_PIXEL_EXTENT;
+		}
+		if (theFile == nullptr)
+		{
+			snprintf( texturePath, ARRAY_SIZE(texturePath), "%s%s", TERRAIN_TGA_DIR_PATH, terrain->getTexture().str() );
+			theFile = TheFileSystem->openFile( texturePath, File::READ|File::BINARY);
+		}
 	}
 
 	if (theFile != nullptr) {
 		GDIFileStream theStream(theFile);
 		InputStream *pStr = &theStream;
-		Int numTiles = WorldHeightMap::countTiles(pStr);
+		Int numTiles = WorldHeightMap::countTiles(pStr, nullptr, sourceExtent);
 		theFile->seek(0, File::START);
 		if (numTiles >= texClass->numTiles) {
 			numTiles = texClass->numTiles;
@@ -1090,7 +1102,7 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 					break;
 				}
 			}
-			WorldHeightMap::readTiles(pStr, tileData+texClass->firstTile, width);
+			WorldHeightMap::readTiles(pStr, tileData+texClass->firstTile, width, sourceExtent);
 		}
 		theFile->close();
 	}
@@ -1414,7 +1426,9 @@ typedef struct {
 
 
 /// Count how many tiles come in from a targa file.
-Int WorldHeightMap::countTiles(InputStream *pStr, Bool *halfTile)
+/// Remaster @feature HD terrain: sourceExtent is the tile size the file was drawn for, 64 for the
+/// original terrain textures and 128 for HD ones.
+Int WorldHeightMap::countTiles(InputStream *pStr, Bool *halfTile, Int sourceExtent)
 {
 	TTargaHeader hdr;
 	if (halfTile) {
@@ -1422,8 +1436,8 @@ Int WorldHeightMap::countTiles(InputStream *pStr, Bool *halfTile)
 	}
 	Int len = pStr->read(&hdr,sizeof(hdr));
 	if (len!=sizeof(hdr)) return(0);
-	Int tileWidth = hdr.imageWidth/TILE_PIXEL_EXTENT;
-	Int tileHeight = hdr.imageHeight/TILE_PIXEL_EXTENT;
+	Int tileWidth = hdr.imageWidth/sourceExtent;
+	Int tileHeight = hdr.imageHeight/sourceExtent;
 
 	if (hdr.colorMapType != 0) {
 		return(0); // we don't do indexed at this time. jba.
@@ -1449,24 +1463,26 @@ Int WorldHeightMap::countTiles(InputStream *pStr, Bool *halfTile)
 	if (tileWidth>=3 && tileHeight >=3) return(9);
 	if (tileWidth>=2 && tileHeight >=2) return(4);
 	if (tileWidth>=1 && tileHeight >=1) return(1);
-	if (halfTile && hdr.imageHeight==TILE_PIXEL_EXTENT/2 && hdr.imageWidth==TILE_PIXEL_EXTENT/2) {
+	if (halfTile && hdr.imageHeight==sourceExtent/2 && hdr.imageWidth==sourceExtent/2) {
 		*halfTile = true;
 		return 1;
 	}
 	return(0);
 }
-/*Break down a .tga file into a collection of tiles.  numRows * numRows total tiles.*/
-Bool WorldHeightMap::readTiles(InputStream *pStr, TileData **tiles, Int numRows)
+/*Break down a .tga file into a collection of tiles.  numRows * numRows total tiles.
+Remaster @feature HD terrain: the file is decoded at its own tile size (sourceExtent) and scaled
+with bilinear filtering when the game's tile size (TILE_PIXEL_EXTENT) is larger.*/
+Bool WorldHeightMap::readTiles(InputStream *pStr, TileData **tiles, Int numRows, Int sourceExtent)
 {
 	TTargaHeader hdr;
 	pStr->read(&hdr, sizeof(hdr));
-	Int tileWidth = hdr.imageWidth/TILE_PIXEL_EXTENT;
-	Int tileHeight = hdr.imageHeight/TILE_PIXEL_EXTENT;
+	Int tileWidth = hdr.imageWidth/sourceExtent;
+	Int tileHeight = hdr.imageHeight/sourceExtent;
 
-	if (hdr.imageHeight==TILE_PIXEL_EXTENT/2) {
+	if (hdr.imageHeight==sourceExtent/2) {
 		tileHeight = 1;
 	}
-	if (hdr.imageWidth==TILE_PIXEL_EXTENT/2) {
+	if (hdr.imageWidth==sourceExtent/2) {
 		tileWidth = 1;
 	}
 
@@ -1482,16 +1498,23 @@ Bool WorldHeightMap::readTiles(InputStream *pStr, TileData **tiles, Int numRows)
 	int bytesPerPixel = (hdr.pixelDepth+7)/8;
 	if (bytesPerPixel < 3) return(false);
 	if (bytesPerPixel > 4) return(false);
+	if (hdr.idLength > 0) {
+		UnsignedByte skip[256];
+		pStr->read(skip, hdr.idLength);
+	}
 	int i;
 	for (i=0; i<numRows*numRows; i++) {
 		if (tiles[i] == nullptr)
 			tiles[i] = MSGNEW("WorldHeightMap_readTiles") TileData;
 	}
+
+	// Decode the part of the image the tiles cover, bgra, rows in file order.
+	const Int srcSize = numRows*sourceExtent;
+	std::vector<UnsignedByte> image(srcSize*srcSize*TILE_BYTES_PER_PIXEL, 0);
 	UnsignedByte buf[4];
 	int repeatCount = 0;
-//	Bool read = false;
 	Bool running = false;
-	for (row = 0; row < numRows*TILE_PIXEL_EXTENT; row++) {
+	for (row = 0; row < srcSize; row++) {
 		for (column=0; column<hdr.imageWidth; column++) {
 			UnsignedByte r, g, b, a;
 			if (row < hdr.imageHeight) {
@@ -1520,20 +1543,55 @@ Bool WorldHeightMap::readTiles(InputStream *pStr, TileData **tiles, Int numRows)
 			} else {
 				r = g = b = a = 0;
 			}
-			if (column >= (numRows*TILE_PIXEL_EXTENT)) continue;
-			int tileNdx = (column/TILE_PIXEL_EXTENT) + numRows*(row/TILE_PIXEL_EXTENT);
-			int pixelNdx = (column%TILE_PIXEL_EXTENT) + TILE_PIXEL_EXTENT*(row%TILE_PIXEL_EXTENT);
-
-			UnsignedByte *pixel = tiles[tileNdx]->getDataPtr();
-
-			pixel += pixelNdx*TILE_BYTES_PER_PIXEL;
+			// Rows are kept bottom to top, as in the original files; a top to bottom file is flipped.
+			Int destRow = (hdr.flags & 0x20) ? (hdr.imageHeight - 1 - row) : row;
+			if (column >= srcSize || destRow < 0 || destRow >= srcSize) continue;
+			UnsignedByte *pixel = &image[(destRow*srcSize + column)*TILE_BYTES_PER_PIXEL];
 			*pixel++ = b;
 			*pixel++ = g;
 			*pixel++ = r;
 			*pixel = a;
-
 		}
 		DEBUG_ASSERTCRASH(repeatCount==0, ("Invalid tga."));
+	}
+
+	const Int extent = TILE_PIXEL_EXTENT;
+	for (Int tileRow = 0; tileRow < numRows; tileRow++) {
+		for (Int tileColumn = 0; tileColumn < numRows; tileColumn++) {
+			UnsignedByte *dest = tiles[tileColumn + numRows*tileRow]->getDataPtr();
+			for (Int y = 0; y < extent; y++) {
+				for (Int x = 0; x < extent; x++) {
+					UnsignedByte *pixel = dest + (y*extent + x)*TILE_BYTES_PER_PIXEL;
+					if (extent == sourceExtent) {
+						const UnsignedByte *src = &image[((tileRow*extent + y)*srcSize + tileColumn*extent + x)*TILE_BYTES_PER_PIXEL];
+						memcpy(pixel, src, TILE_BYTES_PER_PIXEL);
+						continue;
+					}
+					// Sample the source image; neighbouring tiles of one texture are continuous.
+					Real fx = (tileColumn*extent + x + 0.5f) * sourceExtent / extent - 0.5f;
+					Real fy = (tileRow*extent + y + 0.5f) * sourceExtent / extent - 0.5f;
+					if (fx < 0) fx = 0;
+					if (fy < 0) fy = 0;
+					Int x0 = (Int)fx;
+					Int y0 = (Int)fy;
+					Real tx = fx - x0;
+					Real ty = fy - y0;
+					Int x1 = x0 + 1 < srcSize ? x0 + 1 : srcSize - 1;
+					Int y1 = y0 + 1 < srcSize ? y0 + 1 : srcSize - 1;
+					if (x0 > srcSize - 1) x0 = srcSize - 1;
+					if (y0 > srcSize - 1) y0 = srcSize - 1;
+					const UnsignedByte *p00 = &image[(y0*srcSize + x0)*TILE_BYTES_PER_PIXEL];
+					const UnsignedByte *p10 = &image[(y0*srcSize + x1)*TILE_BYTES_PER_PIXEL];
+					const UnsignedByte *p01 = &image[(y1*srcSize + x0)*TILE_BYTES_PER_PIXEL];
+					const UnsignedByte *p11 = &image[(y1*srcSize + x1)*TILE_BYTES_PER_PIXEL];
+					for (Int c = 0; c < TILE_BYTES_PER_PIXEL; c++) {
+						Real top = p00[c] + (p10[c] - p00[c]) * tx;
+						Real bottom = p01[c] + (p11[c] - p01[c]) * tx;
+						pixel[c] = (UnsignedByte)(top + (bottom - top) * ty + 0.5f);
+					}
+				}
+			}
+		}
 	}
 	for (i=0; i<numRows*numRows; i++) {
 		tiles[i]->updateMips();
@@ -1551,7 +1609,8 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 	Int maxHeight = 0;
 	const Int tilesPerRow = TEXTURE_WIDTH/(TILE_PIXEL_EXTENT+TILE_OFFSET);
 
-	Bool availableGrid[tilesPerRow][tilesPerRow];
+	// Sized for the most tiles per row, which 64 pixel tiles give.
+	Bool availableGrid[2048/ORIGINAL_TILE_PIXEL_EXTENT][2048/ORIGINAL_TILE_PIXEL_EXTENT];
 	Int row, column;
 	for (row=0; row<tilesPerRow; row++) {
 		for (column=0; column<tilesPerRow; column++) {
@@ -2489,8 +2548,8 @@ AsciiString WorldHeightMap::getTerrainNameAt(Real x, Real y)
 }
 
 
-static UnsignedByte s_buffer[DATA_LEN_BYTES];
-static UnsignedByte s_blendBuffer[DATA_LEN_BYTES];
+static UnsignedByte s_buffer[MAX_DATA_LEN_BYTES];
+static UnsignedByte s_blendBuffer[MAX_DATA_LEN_BYTES];
 
 UnsignedByte * WorldHeightMap::getPointerToTileData(Int xIndex, Int yIndex, Int width)
 {

@@ -45,17 +45,18 @@ typedef struct {
 
 #define INVERTED_MASK	0x1		//AND this with TBlendTileInfo.inverted to get actual inverted state
 #define FLIPPED_MASK	0x2		//AND this with TBlendTileInfo.inverted to get forced flip state (for horizontal/vertical flips).
-#define TILE_PIXEL_EXTENT 64
+// Remaster @feature HD terrain. The tile size is picked once at startup: 64 pixels for the original
+// terrain textures, 128 for the HD ones. It never changes while a map is loaded.
+#define ORIGINAL_TILE_PIXEL_EXTENT 64
+#define MAX_TILE_PIXEL_EXTENT 128
+#define TILE_PIXEL_EXTENT (TileData::pixelExtent())
 #define TILE_BYTES_PER_PIXEL 4
-#define DATA_LEN_BYTES TILE_PIXEL_EXTENT*TILE_PIXEL_EXTENT*TILE_BYTES_PER_PIXEL
-#define DATA_LEN_PIXELS TILE_PIXEL_EXTENT*TILE_PIXEL_EXTENT
-#define TILE_PIXEL_EXTENT_MIP1 32
-#define TILE_PIXEL_EXTENT_MIP2 16
-#define TILE_PIXEL_EXTENT_MIP3 8
-#define TILE_PIXEL_EXTENT_MIP4 4
-#define TILE_PIXEL_EXTENT_MIP5 2
-#define TILE_PIXEL_EXTENT_MIP6 1
-#define TEXTURE_WIDTH 2048 // was 1024 jba
+#define DATA_LEN_BYTES (TILE_PIXEL_EXTENT*TILE_PIXEL_EXTENT*TILE_BYTES_PER_PIXEL)
+#define DATA_LEN_PIXELS (TILE_PIXEL_EXTENT*TILE_PIXEL_EXTENT)
+#define MAX_DATA_LEN_BYTES (MAX_TILE_PIXEL_EXTENT*MAX_TILE_PIXEL_EXTENT*TILE_BYTES_PER_PIXEL)
+#define TILE_PIXEL_EXTENT_MIP1 (TILE_PIXEL_EXTENT/2)
+#define TEXTURE_WIDTH (TileData::textureWidth()) // 2048 for 64 pixel tiles (was 1024 jba)
+#define TILE_MIP_LEVELS 8
 
 /** This class holds the bitmap data from the .tga texture files.  It is used to
 create the D3D texture in the game and 3d windows, and to create DIB data for the
@@ -67,14 +68,12 @@ protected:
 	// data is bgrabgrabgra to be compatible with windows blt. jba.
 	// Also, first byte is lower left pixel, not upper left pixel.
 	// so 0,0 is lower left, not upper left.
-	UnsignedByte m_tileData[DATA_LEN_BYTES];
-	/// Mipped down copies of the tile data.
-	UnsignedByte m_tileDataMip32[TILE_PIXEL_EXTENT_MIP1*TILE_PIXEL_EXTENT_MIP1*TILE_BYTES_PER_PIXEL];
-	UnsignedByte m_tileDataMip16[TILE_PIXEL_EXTENT_MIP2*TILE_PIXEL_EXTENT_MIP2*TILE_BYTES_PER_PIXEL];
-	UnsignedByte m_tileDataMip8[TILE_PIXEL_EXTENT_MIP3*TILE_PIXEL_EXTENT_MIP3*TILE_BYTES_PER_PIXEL];
-	UnsignedByte m_tileDataMip4[TILE_PIXEL_EXTENT_MIP4*TILE_PIXEL_EXTENT_MIP4*TILE_BYTES_PER_PIXEL];
-	UnsignedByte m_tileDataMip2[TILE_PIXEL_EXTENT_MIP5*TILE_PIXEL_EXTENT_MIP5*TILE_BYTES_PER_PIXEL];
-	UnsignedByte m_tileDataMip1[TILE_PIXEL_EXTENT_MIP6*TILE_PIXEL_EXTENT_MIP6*TILE_BYTES_PER_PIXEL];
+	// m_levels[0] is the full size tile, each next level is a mipped down copy half the width.
+	UnsignedByte *m_levels[TILE_MIP_LEVELS];
+	Int m_levelCount;
+	Int m_extent;
+
+	static Int s_pixelExtent;
 
 public:
 	ICoord2D	m_tileLocationInTexture;
@@ -85,13 +84,18 @@ protected:
 				pLoRes is 1/2 the width of pHiRes, and both are square. */
 	static void doMip(UnsignedByte *pHiRes, Int hiRow, UnsignedByte *pLoRes);
 
-
+	virtual ~TileData();
 
 public:
 	TileData();
 
 public:
-	UnsignedByte *getDataPtr() {return(m_tileData);};
+	static Int pixelExtent() { return s_pixelExtent; }
+	static Int textureWidth() { return s_pixelExtent * 32; }
+	/// Set once at startup, before any terrain loads: 64, or 128 for HD terrain.
+	static void setPixelExtent(Int extent);
+
+	UnsignedByte *getDataPtr() {return(m_levels[0]);};
 	static Int dataLen() {return(DATA_LEN_BYTES);};
 
 	void updateMips();

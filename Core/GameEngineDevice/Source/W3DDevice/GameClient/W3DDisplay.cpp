@@ -72,6 +72,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/W3DFileSystem.h"
+#include "W3DDevice/GameClient/TileData.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -852,6 +853,15 @@ void W3DDisplay::init()
 
 		setWindowed( TheGlobalData->m_windowed );
 		DX8Wrapper::Set_Borderless( TheGlobalData->m_windowed && TheGlobalData->m_borderlessWindow );
+
+		// Remaster @feature HD terrain: 128 pixel terrain tiles when the HD pack has terrain textures.
+		{
+			const DWORD attributes = GetFileAttributesA( HD_TEXTURES_DIR_PATH "Art/Terrain" );
+			const Bool hdTerrain = TheGlobalData->m_useHDTextures
+				&& attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+			TileData::setPixelExtent( hdTerrain ? MAX_TILE_PIXEL_EXTENT : ORIGINAL_TILE_PIXEL_EXTENT );
+			DEBUG_LOG(( "Terrain tiles are %d pixels", TileData::pixelExtent() ));
+		}
 
 		// create a 2D renderer helper
 		m_2DRender = NEW Render2DClass;
