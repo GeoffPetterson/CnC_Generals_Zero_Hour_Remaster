@@ -169,6 +169,7 @@ Direct3D::Direct3D()
 	: m_refs(1)
 	, m_factory(nullptr)
 	, m_adapter(nullptr)
+	, m_msaa_mask(0)
 {
 	memset(&m_adapter_desc, 0, sizeof(m_adapter_desc));
 	m_adapter_name[0] = 0;
@@ -239,6 +240,14 @@ bool Direct3D::Init()
 		Safe_Release(blob);
 		Safe_Release(vs);
 		Safe_Release(ps);
+		for (UINT samples = 2; samples <= 16; samples *= 2)
+		{
+			UINT color_levels = 0, depth_levels = 0;
+			device->CheckMultisampleQualityLevels(DXGI_FORMAT_B8G8R8A8_UNORM, samples, &color_levels);
+			device->CheckMultisampleQualityLevels(DXGI_FORMAT_D24_UNORM_S8_UINT, samples, &depth_levels);
+			if (color_levels > 0 && depth_levels > 0)
+				m_msaa_mask |= 1u << samples;
+		}
 		device->Release();
 		if (!ok)
 		{
@@ -406,7 +415,10 @@ STDMETHODIMP Direct3D::CheckDeviceMultiSampleType(UINT Adapter, D3DDEVTYPE, D3DF
 {
 	if (Adapter != 0)
 		return D3DERR_NOTAVAILABLE;
-	return MultiSampleType == D3DMULTISAMPLE_NONE ? D3D_OK : D3DERR_NOTAVAILABLE;
+	if (MultiSampleType == D3DMULTISAMPLE_NONE)
+		return D3D_OK;
+	UINT samples = (UINT)MultiSampleType;
+	return samples <= 16 && (m_msaa_mask & (1u << samples)) ? D3D_OK : D3DERR_NOTAVAILABLE;
 }
 
 STDMETHODIMP Direct3D::CheckDepthStencilMatch(UINT Adapter, D3DDEVTYPE, D3DFORMAT, D3DFORMAT, D3DFORMAT DepthStencilFormat)

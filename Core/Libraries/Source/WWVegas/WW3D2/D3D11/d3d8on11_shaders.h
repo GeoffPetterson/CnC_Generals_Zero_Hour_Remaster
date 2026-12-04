@@ -44,6 +44,7 @@ struct VertexFormat
 bool Decode_FVF(DWORD fvf, VertexFormat & format);
 HRESULT Compile_Fixed_Function_Pixel_Shader(ID3D11Device * device, ID3D11PixelShader ** shader);
 HRESULT Compile_Fixed_Function_Vertex_Shader(ID3D11Device * device, const VertexFormat & format, ID3D11VertexShader ** shader, ID3DBlob ** bytecode);
+HRESULT Compile_Gamma_Shaders(ID3D11Device * device, ID3D11VertexShader ** vs, ID3D11PixelShader ** ps);
 
 // D3D8 shader bytecode translation (d3d8on11_translate.cpp).
 struct TranslatedVertexShader

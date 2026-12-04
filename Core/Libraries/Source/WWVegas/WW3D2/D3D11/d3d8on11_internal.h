@@ -119,6 +119,7 @@ private:
 	DXGI_ADAPTER_DESC1 m_adapter_desc;
 	char m_adapter_name[128];
 	std::vector<D3DDISPLAYMODE> m_modes;
+	UINT m_msaa_mask;				// bit n set when n samples work for the back buffer and depth
 };
 
 // ---------------------------------------------------------------------------
@@ -560,6 +561,7 @@ private:
 	void Apply_Samplers();
 	void Update_Constants();
 	void Bind_Targets();
+	ID3D11DepthStencilView * Current_DSV();
 	UINT Upload_Dynamic_Vertices(const void * data, UINT bytes);
 	UINT Upload_Dynamic_Indices(const void * data, UINT bytes);
 	void Draw_Converted(D3DPRIMITIVETYPE type, UINT prim_count, UINT base_vertex, UINT start_index, bool indexed, const BYTE * cpu_indices, bool index32);
@@ -581,6 +583,14 @@ private:
 
 	Surface * m_back_buffer;
 	Surface * m_auto_depth;
+	// Multisampling: the back buffer and auto depth are multisampled and resolved into the swap chain
+	// buffer at Present. Render textures pair with a single sample depth buffer made on demand.
+	UINT m_samples;
+	ID3D11Texture2D * m_swap_buffer;
+	ID3D11Texture2D * m_fallback_depth;
+	ID3D11DepthStencilView * m_fallback_dsv;
+	UINT m_fallback_width;
+	UINT m_fallback_height;
 	Surface * m_render_target;
 	Surface * m_depth_stencil;
 
@@ -626,6 +636,19 @@ private:
 	DWORD m_vertex_shader;
 	DWORD m_pixel_shader;
 	D3DGAMMARAMP m_gamma;
+	// Brightness pass at Present, used while the gamma ramp is not the identity.
+	bool Apply_Gamma();
+	void Release_Gamma_Targets();
+	bool m_gamma_active;
+	bool m_gamma_dirty;
+	bool m_gamma_failed;
+	ID3D11VertexShader * m_gamma_vs;
+	ID3D11PixelShader * m_gamma_ps;
+	ID3D11Texture2D * m_gamma_ramp;
+	ID3D11ShaderResourceView * m_gamma_ramp_srv;
+	ID3D11Texture2D * m_gamma_scene;
+	ID3D11ShaderResourceView * m_gamma_scene_srv;
+	ID3D11RenderTargetView * m_swap_rtv;
 	bool m_in_scene;
 
 	// Translated programmable shaders

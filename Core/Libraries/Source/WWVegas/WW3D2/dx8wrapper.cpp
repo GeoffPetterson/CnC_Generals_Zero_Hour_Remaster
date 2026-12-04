@@ -926,6 +926,16 @@ void DX8Wrapper::Resize_And_Position_Window()
 		GetMonitorInfo(MonitorFromWindow(_Hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
 		const int monitorWidth = mi.rcMonitor.right - mi.rcMonitor.left;
 		const int monitorHeight = mi.rcMonitor.bottom - mi.rcMonitor.top;
+
+		// Remaster @feature The D3D11 renderer scales the frame to the window, so there the
+		// window always covers the monitor and smaller resolutions are stretched to fill it.
+		if (Renderer::Get_Backend() == RenderBackend_D3D11)
+		{
+			::SetWindowPos(_Hwnd, HWND_NOTOPMOST, mi.rcMonitor.left, mi.rcMonitor.top, monitorWidth, monitorHeight, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+			DEBUG_LOG(("Borderless window covers the monitor, w:%d h:%d, resolution w:%d h:%d", monitorWidth, monitorHeight, ResolutionWidth, ResolutionHeight));
+			return;
+		}
+
 		const int left = mi.rcMonitor.left + ((monitorWidth > ResolutionWidth) ? (monitorWidth - ResolutionWidth) / 2 : 0);
 		const int top = mi.rcMonitor.top + ((monitorHeight > ResolutionHeight) ? (monitorHeight - ResolutionHeight) / 2 : 0);
 

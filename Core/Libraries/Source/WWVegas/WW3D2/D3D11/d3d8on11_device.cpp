@@ -103,6 +103,22 @@ Device::Device(Direct3D * d3d, HWND window, DWORD behavior, const D3DPRESENT_PAR
 	, m_feature_level(D3D_FEATURE_LEVEL_10_0)
 	, m_back_buffer(nullptr)
 	, m_auto_depth(nullptr)
+	, m_samples(1)
+	, m_swap_buffer(nullptr)
+	, m_fallback_depth(nullptr)
+	, m_fallback_dsv(nullptr)
+	, m_fallback_width(0)
+	, m_fallback_height(0)
+	, m_gamma_active(false)
+	, m_gamma_dirty(true)
+	, m_gamma_failed(false)
+	, m_gamma_vs(nullptr)
+	, m_gamma_ps(nullptr)
+	, m_gamma_ramp(nullptr)
+	, m_gamma_ramp_srv(nullptr)
+	, m_gamma_scene(nullptr)
+	, m_gamma_scene_srv(nullptr)
+	, m_swap_rtv(nullptr)
 	, m_render_target(nullptr)
 	, m_depth_stencil(nullptr)
 	, m_ff_pixel_shader(nullptr)
@@ -225,6 +241,14 @@ Device::~Device()
 		m_back_buffer->Release();
 	if (m_auto_depth)
 		m_auto_depth->Release();
+	Release_Gamma_Targets();
+	Safe_Release(m_gamma_vs);
+	Safe_Release(m_gamma_ps);
+	Safe_Release(m_gamma_ramp_srv);
+	Safe_Release(m_gamma_ramp);
+	Safe_Release(m_swap_buffer);
+	Safe_Release(m_fallback_dsv);
+	Safe_Release(m_fallback_depth);
 
 	for (std::unordered_map<DWORD, VertexLayout>::iterator it = m_layouts.begin(); it != m_layouts.end(); ++it)
 	{
@@ -419,6 +443,36 @@ HRESULT Device::Create_Back_Buffer_Views()
 	HRESULT hr = m_swap_chain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void **)&buffer);
 	if (FAILED(hr))
 		return hr;
+
+	// Multisampling renders into a separate multisampled back buffer, resolved at Present.
+	m_samples = 1;
+	UINT samples = (UINT)m_params.MultiSampleType;
+	if (samples >= 2 && samples <= 16)
+	{
+		UINT color_levels = 0, depth_levels = 0;
+		m_device->CheckMultisampleQualityLevels(DXGI_FORMAT_B8G8R8A8_UNORM, samples, &color_levels);
+		m_device->CheckMultisampleQualityLevels(DXGI_FORMAT_D24_UNORM_S8_UINT, samples, &depth_levels);
+		if (color_levels > 0 && depth_levels > 0)
+		{
+			D3D11_TEXTURE2D_DESC desc;
+			buffer->GetDesc(&desc);
+			desc.SampleDesc.Count = samples;
+			desc.SampleDesc.Quality = 0;
+			desc.Usage = D3D11_USAGE_DEFAULT;
+			desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+			desc.CPUAccessFlags = 0;
+			desc.MiscFlags = 0;
+			ID3D11Texture2D * msaa = nullptr;
+			if (SUCCEEDED(m_device->CreateTexture2D(&desc, nullptr, &msaa)))
+			{
+				m_swap_buffer = buffer;
+				buffer = msaa;
+				m_samples = samples;
+			}
+		}
+		Log("Multisampling %u samples requested, using %u", samples, m_samples);
+	}
+
 	ID3D11RenderTargetView * rtv = nullptr;
 	hr = m_device->CreateRenderTargetView(buffer, nullptr, &rtv);
 	if (FAILED(hr))
@@ -439,7 +493,7 @@ HRESULT Device::Create_Back_Buffer_Views()
 		desc.MipLevels = 1;
 		desc.ArraySize = 1;
 		desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Count = m_samples;
 		desc.Usage = D3D11_USAGE_DEFAULT;
 		desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
 		ID3D11Texture2D * depth = nullptr;
@@ -472,6 +526,59 @@ void Device::Release_Back_Buffer_Views()
 		m_back_buffer->Release_Views();
 	if (m_auto_depth)
 		m_auto_depth->Release_Views();
+	Release_Gamma_Targets();
+	Safe_Release(m_swap_buffer);
+	Safe_Release(m_fallback_dsv);
+	Safe_Release(m_fallback_depth);
+	m_fallback_width = m_fallback_height = 0;
+}
+
+// The depth view to bind with the current render target. D3D11 needs both to have the same sample
+// count and the depth buffer to be at least as large, so a single sample render texture paired
+// with the multisampled auto depth buffer gets a single sample depth buffer of its own.
+ID3D11DepthStencilView * Device::Current_DSV()
+{
+	if (!m_depth_stencil)
+		return nullptr;
+	ID3D11DepthStencilView * dsv = m_depth_stencil->Get_DSV();
+	if (!dsv || !m_render_target)
+		return dsv;
+	UINT rt_samples = m_render_target == m_back_buffer ? m_samples : 1;
+	UINT depth_samples = m_depth_stencil == m_auto_depth ? m_samples : 1;
+	UINT width = m_render_target->Get_Width();
+	UINT height = m_render_target->Get_Height();
+	if (rt_samples == depth_samples)
+		return (m_depth_stencil->Get_Width() < width || m_depth_stencil->Get_Height() < height) ? nullptr : dsv;
+	if (rt_samples != 1 || m_depth_stencil != m_auto_depth)
+		return nullptr;
+
+	if (!m_fallback_dsv || m_fallback_width < width || m_fallback_height < height)
+	{
+		Safe_Release(m_fallback_dsv);
+		Safe_Release(m_fallback_depth);
+		UINT w = width > m_params.BackBufferWidth ? width : m_params.BackBufferWidth;
+		UINT h = height > m_params.BackBufferHeight ? height : m_params.BackBufferHeight;
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width = w;
+		desc.Height = h;
+		desc.MipLevels = 1;
+		desc.ArraySize = 1;
+		desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+		desc.SampleDesc.Count = 1;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+		if (FAILED(m_device->CreateTexture2D(&desc, nullptr, &m_fallback_depth))
+			|| FAILED(m_device->CreateDepthStencilView(m_fallback_depth, nullptr, &m_fallback_dsv)))
+		{
+			Safe_Release(m_fallback_dsv);
+			Safe_Release(m_fallback_depth);
+			return nullptr;
+		}
+		m_fallback_width = w;
+		m_fallback_height = h;
+	}
+	return m_fallback_dsv;
 }
 
 HRESULT Device::Create_Shaders()
@@ -754,6 +861,9 @@ STDMETHODIMP Device::Reset(D3DPRESENT_PARAMETERS * pPresentationParameters)
 STDMETHODIMP Device::Present(CONST RECT *, CONST RECT *, HWND, CONST RGNDATA *)
 {
 	UINT sync = m_params.FullScreen_PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE ? 0 : 1;
+	bool presented_gamma = m_gamma_active && Apply_Gamma();
+	if (!presented_gamma && m_swap_buffer && m_back_buffer && m_back_buffer->Get_Resource())
+		m_context->ResolveSubresource(m_swap_buffer, 0, m_back_buffer->Get_Resource(), 0, DXGI_FORMAT_B8G8R8A8_UNORM);
 	UINT flags = (sync == 0 && m_allow_tearing) ? DXGI_PRESENT_ALLOW_TEARING : 0;
 	HRESULT hr = m_swap_chain->Present(sync, flags);
 	if (FAILED(hr))
@@ -799,8 +909,134 @@ STDMETHODIMP Device::GetRasterStatus(D3DRASTER_STATUS * pRasterStatus)
 
 STDMETHODIMP_(void) Device::SetGammaRamp(DWORD, CONST D3DGAMMARAMP * pRamp)
 {
-	if (pRamp)
-		m_gamma = *pRamp;
+	if (!pRamp)
+		return;
+	m_gamma = *pRamp;
+	m_gamma_dirty = true;
+	m_gamma_active = false;
+	for (int i = 0; i < 256 && !m_gamma_active; ++i)
+	{
+		int identity = i * 257;
+		if (abs((int)m_gamma.red[i] - identity) > 256 || abs((int)m_gamma.green[i] - identity) > 256 || abs((int)m_gamma.blue[i] - identity) > 256)
+			m_gamma_active = true;
+	}
+}
+
+void Device::Release_Gamma_Targets()
+{
+	Safe_Release(m_gamma_scene_srv);
+	Safe_Release(m_gamma_scene);
+	Safe_Release(m_swap_rtv);
+}
+
+// Draws the finished frame into the swap chain buffer through the gamma ramp.
+bool Device::Apply_Gamma()
+{
+	if (m_gamma_failed || !m_back_buffer || !m_back_buffer->Get_Resource())
+		return false;
+	if (!m_gamma_vs || !m_gamma_ps)
+	{
+		if (FAILED(Compile_Gamma_Shaders(m_device, &m_gamma_vs, &m_gamma_ps)))
+		{
+			m_gamma_failed = true;
+			return false;
+		}
+	}
+	if (!m_gamma_ramp)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width = 256;
+		desc.Height = 1;
+		desc.MipLevels = 1;
+		desc.ArraySize = 1;
+		desc.Format = DXGI_FORMAT_R16G16B16A16_UNORM;
+		desc.SampleDesc.Count = 1;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		if (FAILED(m_device->CreateTexture2D(&desc, nullptr, &m_gamma_ramp))
+			|| FAILED(m_device->CreateShaderResourceView(m_gamma_ramp, nullptr, &m_gamma_ramp_srv)))
+		{
+			m_gamma_failed = true;
+			return false;
+		}
+		m_gamma_dirty = true;
+	}
+	if (m_gamma_dirty)
+	{
+		WORD texels[256 * 4];
+		for (int i = 0; i < 256; ++i)
+		{
+			texels[i * 4 + 0] = m_gamma.red[i];
+			texels[i * 4 + 1] = m_gamma.green[i];
+			texels[i * 4 + 2] = m_gamma.blue[i];
+			texels[i * 4 + 3] = 0xffff;
+		}
+		m_context->UpdateSubresource(m_gamma_ramp, 0, nullptr, texels, sizeof(texels), 0);
+		m_gamma_dirty = false;
+	}
+
+	ID3D11Texture2D * back = m_back_buffer->Get_Resource();
+	D3D11_TEXTURE2D_DESC back_desc;
+	back->GetDesc(&back_desc);
+	if (m_gamma_scene)
+	{
+		D3D11_TEXTURE2D_DESC scene_desc;
+		m_gamma_scene->GetDesc(&scene_desc);
+		if (scene_desc.Width != back_desc.Width || scene_desc.Height != back_desc.Height)
+			Release_Gamma_Targets();
+	}
+	if (!m_gamma_scene)
+	{
+		D3D11_TEXTURE2D_DESC desc = back_desc;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = 0;
+		if (FAILED(m_device->CreateTexture2D(&desc, nullptr, &m_gamma_scene))
+			|| FAILED(m_device->CreateShaderResourceView(m_gamma_scene, nullptr, &m_gamma_scene_srv)))
+		{
+			Release_Gamma_Targets();
+			m_gamma_failed = true;
+			return false;
+		}
+	}
+
+	ID3D11RenderTargetView * target = nullptr;
+	if (m_swap_buffer)
+	{
+		if (!m_swap_rtv && FAILED(m_device->CreateRenderTargetView(m_swap_buffer, nullptr, &m_swap_rtv)))
+			return false;
+		target = m_swap_rtv;
+		m_context->ResolveSubresource(m_gamma_scene, 0, back, 0, back_desc.Format);
+	}
+	else
+	{
+		target = m_back_buffer->Get_RTV();
+		m_context->CopyResource(m_gamma_scene, back);
+	}
+	if (!target)
+		return false;
+
+	// Every draw binds its own state again, so this pass leaves nothing to restore.
+	m_context->OMSetRenderTargets(1, &target, nullptr);
+	D3D11_VIEWPORT vp = { 0.0f, 0.0f, (float)back_desc.Width, (float)back_desc.Height, 0.0f, 1.0f };
+	m_context->RSSetViewports(1, &vp);
+	m_context->RSSetState(nullptr);
+	m_context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+	m_context->OMSetDepthStencilState(nullptr, 0);
+	m_context->IASetInputLayout(nullptr);
+	m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	m_context->VSSetShader(m_gamma_vs, nullptr, 0);
+	m_context->PSSetShader(m_gamma_ps, nullptr, 0);
+	ID3D11ShaderResourceView * views[2] = { m_gamma_scene_srv, m_gamma_ramp_srv };
+	m_context->PSSetShaderResources(0, 2, views);
+	m_context->Draw(3, 0);
+	ID3D11ShaderResourceView * no_views[2] = { nullptr, nullptr };
+	m_context->PSSetShaderResources(0, 2, no_views);
+	return true;
 }
 
 STDMETHODIMP_(void) Device::GetGammaRamp(D3DGAMMARAMP * pRamp)
@@ -1131,10 +1367,7 @@ STDMETHODIMP Device::EndScene()
 void Device::Bind_Targets()
 {
 	ID3D11RenderTargetView * rtv = m_render_target ? m_render_target->Get_RTV() : nullptr;
-	ID3D11DepthStencilView * dsv = m_depth_stencil ? m_depth_stencil->Get_DSV() : nullptr;
-	// A depth buffer smaller than the render target cannot be bound in D3D11.
-	if (dsv && m_render_target && (m_depth_stencil->Get_Width() < m_render_target->Get_Width() || m_depth_stencil->Get_Height() < m_render_target->Get_Height()))
-		dsv = nullptr;
+	ID3D11DepthStencilView * dsv = Current_DSV();
 	m_context->OMSetRenderTargets(1, &rtv, dsv);
 
 	D3D11_VIEWPORT vp;
@@ -1181,14 +1414,15 @@ STDMETHODIMP Device::Clear(DWORD Count, CONST D3DRECT * pRects, DWORD Flags, D3D
 			}
 		}
 	}
-	if ((Flags & (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL)) && m_depth_stencil && m_depth_stencil->Get_DSV())
+	ID3D11DepthStencilView * dsv = Current_DSV();
+	if ((Flags & (D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL)) && dsv)
 	{
 		UINT clear = 0;
 		if (Flags & D3DCLEAR_ZBUFFER)
 			clear |= D3D11_CLEAR_DEPTH;
 		if (Flags & D3DCLEAR_STENCIL)
 			clear |= D3D11_CLEAR_STENCIL;
-		m_context->ClearDepthStencilView(m_depth_stencil->Get_DSV(), clear, Z, (UINT8)Stencil);
+		m_context->ClearDepthStencilView(dsv, clear, Z, (UINT8)Stencil);
 	}
 	return D3D_OK;
 }

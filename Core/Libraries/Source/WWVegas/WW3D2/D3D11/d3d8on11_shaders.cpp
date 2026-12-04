@@ -526,6 +526,51 @@ static HRESULT Compile(const std::string & source, const char * entry, const cha
 	return hr;
 }
 
+// Brightness: the game's gamma ramp applied to the finished frame, so it also works in a window.
+static const char g_gamma_source[] = R"HLSL(
+Texture2D<float4> g_scene : register(t0);
+Texture2D<float4> g_ramp : register(t1);
+struct PostOut
+{
+	float4 pos : SV_Position;
+};
+PostOut vs_main(uint id : SV_VertexID)
+{
+	PostOut o;
+	float2 uv = float2((id << 1) & 2, id & 2);
+	o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
+	return o;
+}
+float4 ps_main(PostOut i) : SV_Target
+{
+	float3 c = saturate(g_scene.Load(int3(i.pos.xy, 0)).rgb);
+	int3 idx = int3(c * 255.0 + 0.5);
+	float r = g_ramp.Load(int3(idx.r, 0, 0)).r;
+	float g = g_ramp.Load(int3(idx.g, 0, 0)).g;
+	float b = g_ramp.Load(int3(idx.b, 0, 0)).b;
+	return float4(r, g, b, 1);
+}
+)HLSL";
+
+HRESULT Compile_Gamma_Shaders(ID3D11Device * device, ID3D11VertexShader ** vs, ID3D11PixelShader ** ps)
+{
+	std::string source = g_gamma_source;
+	ID3DBlob * blob = nullptr;
+	HRESULT hr = Compile(source, "vs_main", "vs_4_0", nullptr, &blob);
+	if (FAILED(hr))
+		return hr;
+	hr = device->CreateVertexShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, vs);
+	blob->Release();
+	if (FAILED(hr))
+		return hr;
+	hr = Compile(source, "ps_main", "ps_4_0", nullptr, &blob);
+	if (FAILED(hr))
+		return hr;
+	hr = device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, ps);
+	blob->Release();
+	return hr;
+}
+
 HRESULT Compile_Fixed_Function_Pixel_Shader(ID3D11Device * device, ID3D11PixelShader ** shader)
 {
 	std::string source = std::string(g_common_source) + g_ps_source;

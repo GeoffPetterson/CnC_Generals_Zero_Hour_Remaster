@@ -558,7 +558,9 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 
 void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate)
 {
-	if (m_windowed)
+	// Remaster @feature The D3D11 renderer applies the gamma ramp to the frame itself, so brightness
+	// also works in a window or borderless window without touching the desktop.
+	if (m_windowed && Renderer::Get_Backend() != RenderBackend_D3D11)
 		return;	//we don't allow gamma to change in window because it would affect desktop.
 
 	Renderer::Set_Gamma(gamma,bright,contrast,calibrate, false);

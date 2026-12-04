@@ -993,14 +993,14 @@ Bool OptionPreferences::getHudScalingCentered() const
 	return stricmp(it->second.str(), "Centered") == 0 || stricmp(it->second.str(), "Centred") == 0;
 }
 
-// Remaster @feature Renderer = DX11 (or Modern) asks for the modern Direct3D 11 renderer.
-// DX8 (or Original, the default) keeps the original renderer. Applies on restart.
+// Remaster @feature Renderer = DX11 (or Modern, the default) uses the modern Direct3D 11 renderer.
+// DX8 (or Original) keeps the original renderer. Applies on restart.
 Bool OptionPreferences::getUseModernRenderer() const
 {
 	OptionPreferences::const_iterator it = find("Renderer");
 	if (it == end())
-		return FALSE;
+		return TRUE;
 
-	return stricmp(it->second.str(), "DX11") == 0 || stricmp(it->second.str(), "D3D11") == 0
-		|| stricmp(it->second.str(), "Modern") == 0;
+	return !(stricmp(it->second.str(), "DX8") == 0 || stricmp(it->second.str(), "D3D8") == 0
+		|| stricmp(it->second.str(), "Original") == 0);
 }

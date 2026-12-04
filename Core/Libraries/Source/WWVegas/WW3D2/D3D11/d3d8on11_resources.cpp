@@ -655,15 +655,36 @@ bool Surface::Read_Back_Render_Target()
 		return false;
 	D3D11_TEXTURE2D_DESC desc;
 	m_resource->GetDesc(&desc);
+	ID3D11DeviceContext * context = m_device->Get_Context();
+	// A multisampled back buffer is resolved before it is read.
+	ID3D11Texture2D * source = m_resource;
+	ID3D11Texture2D * resolved = nullptr;
+	if (desc.SampleDesc.Count > 1)
+	{
+		D3D11_TEXTURE2D_DESC resolve_desc = desc;
+		resolve_desc.SampleDesc.Count = 1;
+		resolve_desc.SampleDesc.Quality = 0;
+		if (FAILED(m_device->Get_D3D11()->CreateTexture2D(&resolve_desc, nullptr, &resolved)))
+			return false;
+		context->ResolveSubresource(resolved, 0, m_resource, 0, desc.Format);
+		source = resolved;
+		desc.SampleDesc.Count = 1;
+		desc.SampleDesc.Quality = 0;
+	}
 	desc.BindFlags = 0;
 	desc.MiscFlags = 0;
 	desc.Usage = D3D11_USAGE_STAGING;
 	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 	ID3D11Texture2D * staging = nullptr;
 	if (FAILED(m_device->Get_D3D11()->CreateTexture2D(&desc, nullptr, &staging)))
+	{
+		if (resolved)
+			resolved->Release();
 		return false;
-	ID3D11DeviceContext * context = m_device->Get_Context();
-	context->CopyResource(staging, m_resource);
+	}
+	context->CopyResource(staging, source);
+	if (resolved)
+		resolved->Release();
 	D3D11_MAPPED_SUBRESOURCE mapped;
 	bool ok = false;
 	if (SUCCEEDED(context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)))

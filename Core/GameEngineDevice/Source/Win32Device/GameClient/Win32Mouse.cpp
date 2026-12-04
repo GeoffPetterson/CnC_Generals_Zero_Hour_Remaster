@@ -33,6 +33,7 @@
 #include "Common/GlobalData.h"
 #include "Common/LocalFileSystem.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/Display.h"
 #include "Win32Device/GameClient/Win32Mouse.h"
 #include "WinMain.h"
 
@@ -232,6 +233,26 @@ void Win32Mouse::translateEvent( UnsignedInt eventIndex, MouseIO *result )
 
 		}
 
+	}
+
+	// Remaster @feature The D3D11 renderer stretches the frame when the window is larger than the
+	// resolution (borderless and fullscreen), so window positions are scaled to game positions.
+	if (TheDisplay)
+	{
+		RECT client;
+		if (GetClientRect( ApplicationHWnd, &client ))
+		{
+			const Int clientWidth = client.right - client.left;
+			const Int clientHeight = client.bottom - client.top;
+			const Int displayWidth = (Int)TheDisplay->getWidth();
+			const Int displayHeight = (Int)TheDisplay->getHeight();
+			if (clientWidth > 0 && clientHeight > 0 && displayWidth > 0 && displayHeight > 0
+				&& (clientWidth != displayWidth || clientHeight != displayHeight))
+			{
+				result->pos.x = result->pos.x * displayWidth / clientWidth;
+				result->pos.y = result->pos.y * displayHeight / clientHeight;
+			}
+		}
 	}
 
 }

@@ -1290,7 +1290,8 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_yResolution = yres;
 
 	// Remaster @feature A borderless window always covers the whole monitor at its native resolution.
-	if (TheWritableGlobalData->m_borderlessWindow)
+	// The D3D11 renderer keeps the chosen resolution and stretches it over the monitor instead.
+	if (TheWritableGlobalData->m_borderlessWindow && !TheWritableGlobalData->m_useModernRenderer)
 	{
 		TheWritableGlobalData->m_xResolution = GetSystemMetrics(SM_CXSCREEN);
 		TheWritableGlobalData->m_yResolution = GetSystemMetrics(SM_CYSCREEN);

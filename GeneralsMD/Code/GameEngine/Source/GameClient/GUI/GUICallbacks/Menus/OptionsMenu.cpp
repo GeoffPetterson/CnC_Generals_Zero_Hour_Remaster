@@ -115,6 +115,8 @@ static NameKeyType		checkDoubleClickAttackMoveID	= NAMEKEY_INVALID;
 static GameWindow *		checkDoubleClickAttackMove		= nullptr;
 
 static GameWindow *		checkCenteredHud		= nullptr; // Remaster @feature HudScaling check box, made in code
+static GameWindow *		buttonRenderer		= nullptr; // Remaster @feature Renderer selector, made in code
+static Bool						rendererModern		= TRUE;
 
 static NameKeyType		sliderScrollSpeedID	= NAMEKEY_INVALID;
 static GameWindow *		sliderScrollSpeed		= nullptr;
@@ -228,6 +230,11 @@ static OptionPreferences *pref = nullptr;
 static void setDefaults()
 {
 	constexpr const Bool ModifyDisplaySettings = FALSE;
+
+	// Remaster @feature Renderer selector: DX11 is the default.
+	rendererModern = TRUE;
+	if (buttonRenderer)
+		GadgetButtonSetText( buttonRenderer, UnicodeString( L"DX11" ) );
 
 	//-------------------------------------------------------------------------------------------------
 	// provider type
@@ -853,6 +860,13 @@ static void saveOptions()
 		prefString.format("%d", quality);
 		(*pref)["JpegQuality"] = prefString;
 		TheWritableGlobalData->m_jpegQuality = quality;
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	// Remaster @feature Renderer. Only written to Options.ini; the renderer is picked at startup.
+	if (buttonRenderer)
+	{
+		(*pref)["Renderer"] = rendererModern ? "DX11" : "DX8";
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1755,6 +1769,106 @@ static void initHotkeysPanel()
 }
 
 //-------------------------------------------------------------------------------------------------
+// Remaster @feature Renderer selector. A "Renderer" label and a DX11/DX8 button made in code to the
+// right of the resolution box (OptionsMenu.wnd ships in WindowZH.big). The choice is written to
+// Options.ini as Renderer and applies the next time the game starts.
+//-------------------------------------------------------------------------------------------------
+static void updateRendererButton()
+{
+	if (buttonRenderer)
+		GadgetButtonSetText( buttonRenderer, UnicodeString( rendererModern ? L"DX11" : L"DX8" ) );
+}
+
+/// The static text right above a control, such as the "Resolution" label of its combo box.
+static GameWindow *findLabelAbove( GameWindow *control )
+{
+	Int x, y, w, h;
+	control->winGetPosition( &x, &y );
+	control->winGetSize( &w, &h );
+	GameWindow *best = nullptr;
+	Int bestY = -100000;
+	for (GameWindow *child = control->winGetParent()->winGetChild(); child; child = child->winGetNext())
+	{
+		if (child == control || !BitIsSet( child->winGetStyle(), GWS_STATIC_TEXT ))
+			continue;
+		Int cx, cy, cw, ch;
+		child->winGetPosition( &cx, &cy );
+		child->winGetSize( &cw, &ch );
+		if (cy + ch > y + h / 2 || cy < y - 3 * h || abs( cx - x ) > w / 2)
+			continue;
+		if (cy > bestY)
+		{
+			bestY = cy;
+			best = child;
+		}
+	}
+	return best;
+}
+
+static void initRendererButton()
+{
+	buttonRenderer = nullptr;
+	rendererModern = pref ? pref->getUseModernRenderer() : TRUE;
+
+	GameWindow *combo = comboBoxResolution;
+	GameWindow *sourceButton = ButtonAdvancedAccept;
+	GameWindow *bound = sliderGamma;
+	if (combo == nullptr || sourceButton == nullptr || bound == nullptr || combo->winGetParent() == nullptr)
+		return;
+	GameWindow *parent = combo->winGetParent();
+
+	Int comboX, comboY, comboW, comboH, boundX, boundY, boundW, boundH, parentX, parentY;
+	combo->winGetScreenPosition( &comboX, &comboY );
+	combo->winGetSize( &comboW, &comboH );
+	bound->winGetScreenPosition( &boundX, &boundY );
+	bound->winGetSize( &boundW, &boundH );
+	parent->winGetScreenPosition( &parentX, &parentY );
+
+	// At 800x600 the resolution box ends at x 319 and the brightness slider at x 374.
+	const Int gap = comboH / 3;
+	const Int x = comboX + comboW + gap;
+	const Int width = boundX + boundW - x;
+	if (width < comboH * 2)
+		return;
+
+	WinInstanceData instData;
+	initInstanceDataFrom( instData, sourceButton, visibleStatus( sourceButton ) );
+	buttonRenderer = TheWindowManager->gogoGadgetPushButton( parent, visibleStatus( sourceButton ),
+		x - parentX, comboY - parentY, width, comboH, &instData, sourceButton->winGetFont(), FALSE );
+	if (buttonRenderer == nullptr)
+		return;
+	buttonRenderer->winSetFont( sourceButton->winGetFont() );
+	buttonRenderer->winSetTooltip( UnicodeString(
+		L"Graphics renderer. DX11 is the modern renderer, DX8 the original one. Applies the next time the game starts." ) );
+	updateRendererButton();
+
+	if (GameWindow *sourceLabel = findLabelAbove( combo ))
+	{
+		Int labelX, labelY, labelW, labelH;
+		sourceLabel->winGetScreenPosition( &labelX, &labelY );
+		sourceLabel->winGetSize( &labelW, &labelH );
+		WinInstanceData labelData;
+		initInstanceDataFrom( labelData, sourceLabel, visibleStatus( sourceLabel ) );
+		TextData textData;
+		memset( &textData, 0, sizeof(textData) );
+		if (const TextData *srcText = (const TextData *)sourceLabel->winGetUserData())
+		{
+			textData.centered = srcText->centered;
+			textData.centeredVertically = srcText->centeredVertically;
+			textData.leftMargin = srcText->leftMargin;
+			textData.topMargin = srcText->topMargin;
+		}
+		GameWindow *label = TheWindowManager->gogoGadgetStaticText( parent, visibleStatus( sourceLabel ),
+			x - parentX, labelY - parentY, width + comboH, labelH, &labelData, &textData, sourceLabel->winGetFont(), FALSE );
+		if (label)
+		{
+			label->winSetFont( sourceLabel->winGetFont() );
+			GadgetStaticTextSetText( label, UnicodeString( L"Renderer" ) );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Initialize the options menu */
 //-------------------------------------------------------------------------------------------------
 void OptionsMenuInit( WindowLayout *layout, void *userData )
@@ -1887,6 +2001,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	initLabelVersion();
 	initCheckCenteredHud();
 	initHotkeysPanel();
+	initRendererButton();
 
 	// Choose an IP address, then initialize the IP combo box
 	UnsignedInt selectedIP = pref->getLANIPAddress();
@@ -2413,7 +2528,12 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			GameWindow *control = (GameWindow *)mData1;
 			Int controlID = control->winGetWindowId();
 
-			if( controlID == buttonBack )
+			if (control != nullptr && control == buttonRenderer)
+			{
+				rendererModern = !rendererModern;
+				updateRendererButton();
+			}
+			else if( controlID == buttonBack )
 			{
 				// go back one screen
 				//TheShell->pop();
