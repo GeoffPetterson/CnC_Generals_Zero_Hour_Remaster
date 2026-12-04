@@ -99,6 +99,7 @@ public:
 	virtual void getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth) {}	///<return description of mode
  	virtual void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) {};
  	virtual void setUseHDTextures( Bool on ) {}	///< Remaster @feature switch between the HD texture pack and the original textures while running
+	virtual void setUseHDInterface( Bool on ) {}	///< Remaster @feature switch between the HD and original control bar art and minimap while running
 	virtual Bool testMinSpecRequirements(Bool *videoPassed, Bool *cpuPassed, Bool *memPassed,StaticGameLODLevel *idealVideoLevel=nullptr, Real *cpuTime=nullptr) {*videoPassed=*cpuPassed=*memPassed=true; return true;}
 	virtual void doSmartAssetPurgeAndPreload(const char* usageFileName) = 0;
 #if defined(RTS_DEBUG)

@@ -84,6 +84,8 @@ protected:
 	void drawHeroIcon( Int pixelX, Int pixelY, Int width, Int height, const Coord3D *pos );	//< draw a hero icon
 	void drawViewBox( Int pixelX, Int pixelY, Int width, Int height );  ///< draw view box
 	void buildTerrainTexture( TerrainLogic *terrain );	 ///< create the terrain texture of the radar
+	void buildTerrainTextureHD( TerrainLogic *terrain, SurfaceClass *surface );	///< Remaster @feature sharper terrain texture, m_terrainScale texels per radar cell
+	void allocateTerrainTexture( Int scale );			///< Remaster @feature (re)make the terrain texture and its image at this scale
 	void drawIcons( Int pixelX, Int pixelY, Int width, Int height );	///< draw all of the radar icons
 	void updateObjectTexture(TextureClass *texture);
 	static Bool canRenderObject( const RadarObject *rObj, const Player *localPlayer );
@@ -117,6 +119,7 @@ protected:
 
 	Int m_textureWidth;														///< width for all radar textures
 	Int m_textureHeight;													///< height for all radar textures
+	Int m_terrainScale;														///< Remaster @feature terrain texels per radar cell (1 = original, more with HDInterface)
 
 	//
 	// We want to keep a flag that tells us when to reconstruct the view box.

@@ -441,6 +441,7 @@ public:
 	Bool m_hudScalingCentered;				///< Keep the HUD and menus at their original 4:3 shape, centered, on wide screens
 	Bool m_useModernRenderer;					///< Ask for the Direct3D 11 renderer at startup instead of DX8
 	Bool m_useHDMovies;													///< Remaster @feature Play the HD cutscenes in the HDMovies folder (Options.ini HDMovies)
+	Bool m_useHDInterface;												///< Remaster @feature HD control bar art from the HDInterface folder and a sharper minimap (Options.ini HDInterface)
 	Int m_rendererOverride;								///< Set by -dx8 (1) or -dx11 (2) on the command line, 0 = use Options.ini
 
 	Real m_shakeSubtleIntensity;			///< Intensity for shaking a camera with SHAKE_SUBTLE

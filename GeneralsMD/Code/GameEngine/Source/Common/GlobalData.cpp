@@ -974,6 +974,7 @@ GlobalData::GlobalData()
 	m_hudScalingCentered = FALSE;
 	m_useModernRenderer = FALSE;
 	m_useHDMovies = TRUE;
+	m_useHDInterface = TRUE;
 	m_useHDTextures = TRUE;
 	m_rendererOverride = 0;
 
@@ -1250,6 +1251,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 		TheWritableGlobalData->m_useModernRenderer = optionPref.getUseModernRenderer();
 	TheWritableGlobalData->m_useHDTextures = optionPref.getUseHDTextures();
 	TheWritableGlobalData->m_useHDMovies = optionPref.getUseHDMovies();
+	TheWritableGlobalData->m_useHDInterface = optionPref.getUseHDInterface();
 
 	// The -win command line argument wins over the window mode option.
 	if (!TheWritableGlobalData->m_windowed || TheWritableGlobalData->m_borderlessWindow)

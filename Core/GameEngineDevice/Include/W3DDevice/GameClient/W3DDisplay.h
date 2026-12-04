@@ -106,6 +106,7 @@ public:
 	virtual void getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth) override;	///<return description of mode
  	virtual void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) override;
 	virtual void setUseHDTextures( Bool on ) override;
+	virtual void setUseHDInterface( Bool on ) override;
 	virtual void doSmartAssetPurgeAndPreload(const char* usageFileName) override;
 #if defined(RTS_DEBUG)
 	virtual void dumpAssetUsage(const char* mapname) override;

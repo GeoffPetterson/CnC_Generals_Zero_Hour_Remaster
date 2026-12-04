@@ -108,6 +108,8 @@ static void drawFramerateBar();
 
 #include "GameLogic/ScriptEngine.h"		// For TheScriptEngine - jkmcd
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/TerrainLogic.h"
+#include "Common/Radar.h"
 #ifdef DUMP_PERF_STATS
 #include "GameLogic/PartitionManager.h"
 #endif
@@ -567,6 +569,18 @@ void W3DDisplay::setUseHDTextures( Bool on )
 	WW3D::_Invalidate_Textures();
 	if (TheTerrainRenderObject && TheTerrainRenderObject->getMap())
 		TheTerrainRenderObject->getMap()->reloadTerrainTiles();
+}
+
+// Remaster @feature HD interface switched while running: the control bar art is reloaded through the
+// file lookup, which checks the HDInterface folder by m_useHDInterface, and the minimap is redrawn.
+void W3DDisplay::setUseHDInterface( Bool on )
+{
+	if (TheWritableGlobalData == nullptr || TheGlobalData->m_useHDInterface == on)
+		return;
+	TheWritableGlobalData->m_useHDInterface = on;
+	WW3D::_Invalidate_Textures();
+	if (TheRadar && TheGameLogic && TheGameLogic->isInGame() && TheTerrainLogic)
+		TheRadar->refreshTerrain( TheTerrainLogic );
 }
 
 void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate)

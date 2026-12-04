@@ -1028,3 +1028,15 @@ Bool OptionPreferences::getUseHDMovies() const
 	return stricmp(it->second.str(), "no") != 0 && stricmp(it->second.str(), "off") != 0
 		&& stricmp(it->second.str(), "0") != 0;
 }
+
+// Remaster @feature HDInterface = yes (the default) uses the HD control bar and menu art in the game's
+// HDInterface folder when it is installed, and draws a sharper minimap; no keeps the originals.
+Bool OptionPreferences::getUseHDInterface() const
+{
+	OptionPreferences::const_iterator it = find("HDInterface");
+	if (it == end())
+		return TRUE;
+
+	return stricmp(it->second.str(), "no") != 0 && stricmp(it->second.str(), "off") != 0
+		&& stricmp(it->second.str(), "0") != 0;
+}

@@ -864,6 +864,7 @@ W3DRadar::W3DRadar()
 
 	m_textureWidth = RADAR_CELL_WIDTH;
 	m_textureHeight = RADAR_CELL_HEIGHT;
+	m_terrainScale = 1;
 
 	m_reconstructViewBox = TRUE;
 
@@ -905,11 +906,7 @@ void W3DRadar::init()
 	// gather specific texture format information
 	initializeTextureFormats();
 
-	// allocate our terrain texture
-	// poolify
-	m_terrainTexture = MSGNEW("TextureClass") TextureClass( m_textureWidth, m_textureHeight,
-																			 m_terrainTextureFormat, MIP_LEVELS_1 );
-	DEBUG_ASSERTCRASH( m_terrainTexture, ("W3DRadar: Unable to allocate terrain texture") );
+	// allocate our terrain texture (Remaster: made together with its image by allocateTerrainTexture below)
 
 	// allocate our overlay texture
 	m_overlayTexture = MSGNEW("TextureClass") TextureClass( m_textureWidth, m_textureHeight,
@@ -936,19 +933,7 @@ void W3DRadar::init()
 	// to (0,0) in the lower left cause that's how we are initially oriented in the
 	// world (positive X to the right and positive Y up)
 	//
-	m_terrainImage = newInstance(Image);
-	uv.lo.x = 0.0f;
-	uv.lo.y = 1.0f;
-	uv.hi.x = 1.0f;
-	uv.hi.y = 0.0f;
-	m_terrainImage->setStatus( IMAGE_STATUS_RAW_TEXTURE );
-	m_terrainImage->setRawTextureData( m_terrainTexture );
-	m_terrainImage->setUV( &uv );
-	m_terrainImage->setTextureWidth( m_textureWidth );
-	m_terrainImage->setTextureHeight( m_textureHeight );
-	size.x = m_textureWidth;
-	size.y = m_textureHeight;
-	m_terrainImage->setImageSize( &size );
+	allocateTerrainTexture( 1 );
 
 	// the overlay image
 	m_overlayImage = newInstance(Image);
@@ -1048,6 +1033,145 @@ void W3DRadar::newMap( TerrainLogic *terrain )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+// Remaster @feature HD minimap. With HDInterface on, the terrain picture behind the radar is made
+// with HD_RADAR_TERRAIN_SCALE texels for every radar cell instead of one, so the minimap is sharp
+// at modern resolutions. Units, shroud and everything the game logic reads stay on the 128x128
+// radar grid; only this background picture changes.
+//-------------------------------------------------------------------------------------------------
+static const Int HD_RADAR_TERRAIN_SCALE = 4;
+
+void W3DRadar::allocateTerrainTexture( Int scale )
+{
+	if( m_terrainTexture )
+		m_terrainTexture->Release_Ref();
+	m_terrainTexture = nullptr;
+	if( m_terrainImage )
+		deleteInstance( m_terrainImage );
+	m_terrainImage = nullptr;
+
+	m_terrainScale = scale;
+	const Int width = m_textureWidth * scale;
+	const Int height = m_textureHeight * scale;
+	m_terrainTexture = MSGNEW("TextureClass") TextureClass( width, height, m_terrainTextureFormat, MIP_LEVELS_1 );
+	DEBUG_ASSERTCRASH( m_terrainTexture, ("W3DRadar: Unable to allocate terrain texture") );
+
+	//
+	// the terrain image, note the UV coords change it from (0,0) in the upper left
+	// to (0,0) in the lower left cause that's how we are initially oriented in the
+	// world (positive X to the right and positive Y up)
+	//
+	Region2D uv;
+	uv.lo.x = 0.0f;
+	uv.lo.y = 1.0f;
+	uv.hi.x = 1.0f;
+	uv.hi.y = 0.0f;
+	ICoord2D size;
+	size.x = width;
+	size.y = height;
+	m_terrainImage = newInstance(Image);
+	m_terrainImage->setStatus( IMAGE_STATUS_RAW_TEXTURE );
+	m_terrainImage->setRawTextureData( m_terrainTexture );
+	m_terrainImage->setUV( &uv );
+	m_terrainImage->setTextureWidth( width );
+	m_terrainImage->setTextureHeight( height );
+	m_terrainImage->setImageSize( &size );
+}
+
+void W3DRadar::buildTerrainTextureHD( TerrainLogic *terrain, SurfaceClass *surface )
+{
+	const Int scale = m_terrainScale;
+	const Int width = m_textureWidth * scale;
+	const Int height = m_textureHeight * scale;
+
+	RGBColor waterColor;
+	waterColor.red = TheWaterTransparency->m_radarColor.red;
+	waterColor.green = TheWaterTransparency->m_radarColor.green;
+	waterColor.blue = TheWaterTransparency->m_radarColor.blue;
+
+	// Pass 1: one color per texel, sampled at the texel's own spot in the world.
+	std::vector<RGBColor> colors( width * height );
+	const Real averageZ = getTerrainAverageZ();
+	for( Int y = 0; y < height; y++ )
+	{
+		for( Int x = 0; x < width; x++ )
+		{
+			Coord3D worldPoint;
+			worldPoint.x = (x + 0.5f) * m_xSample / scale;
+			worldPoint.y = (y + 0.5f) * m_ySample / scale;
+			worldPoint.z = 0.0f;
+
+			RGBColor color;
+			Bridge *bridge = TheTerrainLogic->findBridgeAt( &worldPoint );
+			Bool workingBridge = FALSE;
+			if( bridge != nullptr )
+			{
+				Object *obj = TheGameLogic->findObjectByID( bridge->peekBridgeInfo()->bridgeObjectID );
+				if( obj && obj->getBodyModule()->getDamageState() != BODY_RUBBLE )
+					workingBridge = TRUE;
+			}
+
+			Real waterZ, underwaterZ;
+			if( workingBridge )
+			{
+				TerrainRoadType *bridgeTemplate = TheTerrainRoads->findBridge( bridge->getBridgeTemplateName() );
+				if( bridgeTemplate )
+					color = bridgeTemplate->getRadarColor();
+				else
+					color.setFromInt( 0xffffffff );
+				const Real bridgeHeight = (bridge->peekBridgeInfo()->fromLeft.z + bridge->peekBridgeInfo()->fromRight.z +
+					bridge->peekBridgeInfo()->toLeft.z + bridge->peekBridgeInfo()->toRight.z) / 4.0f;
+				interpolateColorForHeight( &color, bridgeHeight, averageZ, m_mapExtent.hi.z, m_mapExtent.lo.z );
+			}
+			else if( terrain->isUnderwater( worldPoint.x, worldPoint.y, &waterZ, &underwaterZ ) )
+			{
+				color = waterColor;
+				interpolateColorForHeight( &color, underwaterZ, waterZ, waterZ, m_mapExtent.lo.z );
+			}
+			else
+			{
+				worldPoint.z = TheTerrainLogic->getGroundHeight( worldPoint.x, worldPoint.y );
+				TheTerrainVisual->getTerrainColorAt( worldPoint.x, worldPoint.y, &color );
+				interpolateColorForHeight( &color, worldPoint.z, averageZ, m_mapExtent.hi.z, m_mapExtent.lo.z );
+			}
+			colors[ y * width + x ] = color;
+		}
+	}
+
+	// Pass 2: a light 3x3 blur, like the original's sample averaging but over much smaller texels.
+	SurfaceClass::SurfaceDescription surfaceDesc;
+	surface->Get_Description( surfaceDesc );
+	int pitch;
+	void *pBits = surface->Lock( &pitch );
+	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel( surfaceDesc.Format );
+	for( Int y = 0; y < height; y++ )
+	{
+		for( Int x = 0; x < width; x++ )
+		{
+			Real r = 0.0f, g = 0.0f, b = 0.0f;
+			Int samples = 0;
+			for( Int j = y - 1; j <= y + 1; j++ )
+			{
+				if( j < 0 || j >= height )
+					continue;
+				for( Int i = x - 1; i <= x + 1; i++ )
+				{
+					if( i < 0 || i >= width )
+						continue;
+					const RGBColor &c = colors[ j * width + i ];
+					r += c.red;
+					g += c.green;
+					b += c.blue;
+					samples++;
+				}
+			}
+			const Color argbColor = GameMakeColor( r / samples * 255, g / samples * 255, b / samples * 255, 255 );
+			surface->Draw_Pixel( x, y, ARGB_Color_To_WW3D_Color( surfaceDesc.Format, argbColor ), bytesPerPixel, pBits, pitch );
+		}
+	}
+	surface->Unlock();
+}
+
 void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 {
 	SurfaceClass *surface;
@@ -1055,6 +1179,21 @@ void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 
 	// we will want to reconstruct our new view box now
 	m_reconstructViewBox = TRUE;
+
+	// Remaster @feature HD minimap: pick the terrain picture's size from the HDInterface setting.
+	const Int wantedScale = (TheGlobalData && TheGlobalData->m_useHDInterface) ? HD_RADAR_TERRAIN_SCALE : 1;
+	if( wantedScale != m_terrainScale )
+		allocateTerrainTexture( wantedScale );
+	if( m_terrainScale > 1 )
+	{
+		surface = m_terrainTexture->Get_Surface_Level();
+		if( surface )
+		{
+			buildTerrainTextureHD( terrain, surface );
+			REF_PTR_RELEASE(surface);
+		}
+		return;
+	}
 
 	// setup our water color
 	waterColor.red = TheWaterTransparency->m_radarColor.red;

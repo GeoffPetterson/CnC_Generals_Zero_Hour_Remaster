@@ -150,4 +150,5 @@ public:
 	Bool getUseModernRenderer() const;
 	Bool getUseHDTextures() const;
 	Bool getUseHDMovies() const;
+	Bool getUseHDInterface() const;
 };

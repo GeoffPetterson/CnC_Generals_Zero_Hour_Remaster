@@ -168,6 +168,17 @@ char const * GameFileClass::Set_Name( char const *filename )
 
 	GameFileType fileType = getFileType(filename);
 
+	// Remaster @feature HD interface: with HDInterface on, the HD control bar and menu art in the
+	// game's HDInterface folder is used ahead of every other copy of an image.
+	if( isImageFileType(fileType) && TheGlobalData && TheGlobalData->m_useHDInterface )
+	{
+		strlcpy( m_filePath, HD_INTERFACE_DIR_PATH TGA_DIR_PATH, ARRAY_SIZE(m_filePath) );
+		strlcat( m_filePath, filename, ARRAY_SIZE(m_filePath) );
+		m_fileExists = TheFileSystem->doesFileExist( m_filePath );
+		if( m_fileExists )
+			return m_filename;
+	}
+
 	// Remaster @feature HD textures: with HDTextures on, the HD pack in the game's HDTextures folder
 	// is used ahead of every other copy of an image.
 	if( isImageFileType(fileType) && TheGlobalData && TheGlobalData->m_useHDTextures )

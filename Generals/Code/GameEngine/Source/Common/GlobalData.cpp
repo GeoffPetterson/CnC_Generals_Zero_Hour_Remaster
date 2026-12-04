@@ -969,6 +969,7 @@ GlobalData::GlobalData()
 	m_hudScalingCentered = FALSE;
 	m_useModernRenderer = FALSE;
 	m_useHDMovies = TRUE;
+	m_useHDInterface = TRUE;
 	m_rendererOverride = 0;
 
 	m_debugShowGraphicalFramerate = FALSE;
@@ -1217,6 +1218,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_moveScrollAnchor = optionPref.getMoveScrollAnchor();
 	TheWritableGlobalData->m_defaultIP = optionPref.getLANIPAddress();
 	TheWritableGlobalData->m_useHDMovies = optionPref.getUseHDMovies();
+	TheWritableGlobalData->m_useHDInterface = optionPref.getUseHDInterface();
 	TheWritableGlobalData->m_firewallBehavior = optionPref.getFirewallBehavior();
 	TheWritableGlobalData->m_firewallPortAllocationDelta = optionPref.getFirewallPortAllocationDelta();
 	TheWritableGlobalData->m_firewallPortOverride = optionPref.getFirewallPortOverride();
