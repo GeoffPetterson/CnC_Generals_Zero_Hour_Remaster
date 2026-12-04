@@ -3647,7 +3647,17 @@ PlaneClass::IntersectionResType W3DView::screenToWorldAtZ( const ICoord2D *scree
 	float t;
 	PlaneClass::IntersectionResType intersectionType = plane.Compute_Intersection(rayStart, rayEnd, &t);
 
-	if (intersectionType != PlaneClass::NO_INTERSECTION)
+	if (intersectionType == PlaneClass::NO_INTERSECTION || t < 0.0f)
+	{
+		// The ray never meets the plane in front of the camera (a raised camera looking at the sky,
+		// e.g. with a zoom mod). Use the far end of the ray instead, so the radar view box stretches
+		// to the farthest visible point instead of flipping behind the camera and vanishing.
+		world->x = rayEnd.X;
+		world->y = rayEnd.Y;
+		world->z = z;
+		return PlaneClass::OUTSIDE_LINE;
+	}
+
 	{
 		Vector3 intersectPos;
 		intersectPos = rayStart + (rayEnd-rayStart) * t;
