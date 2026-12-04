@@ -1877,7 +1877,7 @@ static GameWindow *makeComboSideButton( GameWindow *combo, const wchar_t *labelT
 			textData.topMargin = srcText->topMargin;
 		}
 		GameWindow *label = TheWindowManager->gogoGadgetStaticText( parent, visibleStatus( sourceLabel ),
-			x - parentX, labelY - parentY, width + comboH, labelH, &labelData, &textData, sourceLabel->winGetFont(), FALSE );
+			x - parentX, labelY - parentY, width + 2 * comboH, labelH, &labelData, &textData, sourceLabel->winGetFont(), FALSE );
 		if (label)
 		{
 			label->winSetFont( sourceLabel->winGetFont() );
@@ -1893,6 +1893,69 @@ static void initRendererButton()
 	buttonRenderer = makeComboSideButton( comboBoxResolution, L"Renderer",
 		L"Graphics renderer. DX11 is the modern renderer, DX8 the original one. Applies the next time the game starts." );
 	updateRendererButton();
+}
+
+//-------------------------------------------------------------------------------------------------
+// Remaster @feature Wider Options window. OptionsMenu.wnd (in WindowZH.big) is laid out for 4:3 and
+// the remaster adds buttons beside its boxes, so the window is stretched sideways around its center
+// before anything else is placed. Fonts keep their size, so every label gets more room.
+//-------------------------------------------------------------------------------------------------
+static const Real OPTIONS_WIDEN_FACTOR = 1.3f;
+
+static void widenChildren( GameWindow *window, Real factor )
+{
+	for (GameWindow *child = window->winGetChild(); child; child = child->winGetNext())
+	{
+		Int x, y, w, h;
+		child->winGetPosition( &x, &y );
+		child->winGetSize( &w, &h );
+		child->winSetPosition( REAL_TO_INT( x * factor ), y );
+		child->winSetSize( REAL_TO_INT( w * factor ), h );	// combo and list boxes lay out their parts on resize
+
+		const UnsignedInt style = child->winGetStyle();
+		if (BitIsSet( style, GWS_HORZ_SLIDER ))
+		{
+			// The tick spacing is worked out from the width when the range is set.
+			Int minVal = 0, maxVal = 0;
+			GadgetSliderGetMinMax( child, &minVal, &maxVal );
+			if (maxVal > minVal)
+				TheWindowManager->winSendSystemMsg( child, GSM_SET_MIN_MAX, minVal, maxVal );
+		}
+		else if ((style & GWS_GADGET_WINDOW) == 0)
+		{
+			widenChildren( child, factor );
+		}
+	}
+}
+
+static void widenOptionsMenu()
+{
+	if (comboBoxResolution == nullptr || TheDisplay == nullptr)
+		return;
+
+	// The options box is the outermost window above the resolution box that is not screen wide.
+	const Int screenWidth = TheDisplay->getWidth();
+	GameWindow *box = nullptr;
+	for (GameWindow *window = comboBoxResolution->winGetParent(); window; window = window->winGetParent())
+	{
+		Int w, h;
+		window->winGetSize( &w, &h );
+		if (w >= screenWidth * 9 / 10)
+			break;
+		box = window;
+	}
+	if (box == nullptr)
+		return;
+
+	Int x, y, w, h;
+	box->winGetPosition( &x, &y );
+	box->winGetSize( &w, &h );
+	const Int newWidth = REAL_TO_INT( w * OPTIONS_WIDEN_FACTOR );
+	if (newWidth >= screenWidth)
+		return;
+	box->winSetPosition( x - (newWidth - w) / 2, y );
+	box->winSetSize( newWidth, h );
+	widenChildren( box, OPTIONS_WIDEN_FACTOR );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2231,6 +2294,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 	Color color =  GameMakeColor(255,255,255,255);
 
+	widenOptionsMenu();	// before the controls made in code are placed
 	initLabelVersion();
 	initCheckCenteredHud();
 	initHotkeysPanel();
