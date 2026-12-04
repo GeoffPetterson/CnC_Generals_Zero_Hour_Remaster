@@ -557,6 +557,18 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 	}
 }
 
+// Remaster @feature HD textures switched while running: every texture is reloaded through the file
+// lookup, which picks the HD copy or the original by m_useHDTextures, and the terrain tiles are re-read.
+void W3DDisplay::setUseHDTextures( Bool on )
+{
+	if (TheWritableGlobalData == nullptr || TheGlobalData->m_useHDTextures == on)
+		return;
+	TheWritableGlobalData->m_useHDTextures = on;
+	WW3D::_Invalidate_Textures();
+	if (TheTerrainRenderObject && TheTerrainRenderObject->getMap())
+		TheTerrainRenderObject->getMap()->reloadTerrainTiles();
+}
+
 void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate)
 {
 	// Remaster @feature The D3D11 renderer applies the gamma ramp to the frame itself, so brightness
@@ -855,10 +867,11 @@ void W3DDisplay::init()
 		DX8Wrapper::Set_Borderless( TheGlobalData->m_windowed && TheGlobalData->m_borderlessWindow );
 
 		// Remaster @feature HD terrain: 128 pixel terrain tiles when the HD pack has terrain textures.
+		// Chosen whether HD is on or not, so HD can be switched on and off while playing; with HD off
+		// the original terrain is stretched to the larger tiles.
 		{
 			const DWORD attributes = GetFileAttributesA( HD_TEXTURES_DIR_PATH "Art/Terrain" );
-			const Bool hdTerrain = TheGlobalData->m_useHDTextures
-				&& attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+			const Bool hdTerrain = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 			TileData::setPixelExtent( hdTerrain ? MAX_TILE_PIXEL_EXTENT : ORIGINAL_TILE_PIXEL_EXTENT );
 			DEBUG_LOG(( "Terrain tiles are %d pixels", TileData::pixelExtent() ));
 		}

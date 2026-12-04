@@ -303,6 +303,7 @@ public:  // height map info.
 
 public:  // tile and texture info.
 	void setTextureLOD(Int lod);	///< set maximum lod level sent to the hardware.
+	void reloadTerrainTiles(); ///< Remaster @feature re-read the terrain textures, after HD textures are switched on or off
 	TextureClass *getTerrainTexture();  //< generates if needed and returns the terrain texture
 	TextureClass *getAlphaTerrainTexture(); //< generates if needed and returns alpha terrain texture
 	TextureClass *getEdgeTerrainTexture(); //< generates if needed and returns blend edge texture

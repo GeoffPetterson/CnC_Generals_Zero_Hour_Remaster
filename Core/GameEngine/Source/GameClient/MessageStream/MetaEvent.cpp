@@ -199,6 +199,7 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "INCREASE_LOGIC_TIME_SCALE",								GameMessage::MSG_META_INCREASE_LOGIC_TIME_SCALE },
 	{ "DECREASE_LOGIC_TIME_SCALE",								GameMessage::MSG_META_DECREASE_LOGIC_TIME_SCALE },
 	{ "TOGGLE_LOWER_DETAILS",											GameMessage::MSG_META_TOGGLE_LOWER_DETAILS },
+	{ "TOGGLE_HD_TEXTURES",												GameMessage::MSG_META_TOGGLE_HD_TEXTURES },
 	{ "TOGGLE_CONTROL_BAR",												GameMessage::MSG_META_TOGGLE_CONTROL_BAR },
 	{ "TOGGLE_PLAYER_OBSERVER",										GameMessage::MSG_META_TOGGLE_PLAYER_OBSERVER },
 	{ "BEGIN_PATH_BUILD",													GameMessage::MSG_META_BEGIN_PATH_BUILD },
@@ -973,6 +974,22 @@ void MetaMap::generateMetaMap()
 			map->m_description = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SelectNextIdleWorkerDescription", L"Select the next idle worker");
 			map->m_displayName = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SelectNextIdleWorker", L"Next Idle Worker");
 		}
+	}
+	{
+		// Remaster @feature Switch between HD and original textures while playing.
+		MetaMapRec *map = getMetaMapRec(GameMessage::MSG_META_TOGGLE_HD_TEXTURES);
+		if (map->m_key == MK_NONE)
+		{
+			map->m_key = MK_H;
+			map->m_transition = DOWN;
+			map->m_modState = SHIFT_CTRL;
+			map->m_usableIn = COMMANDUSABLE_EVERYWHERE;
+		}
+		map->m_category = CATEGORY_MISC;
+		if (map->m_displayName.isEmpty())
+			map->m_displayName = L"HD Textures On/Off";
+		if (map->m_description.isEmpty())
+			map->m_description = L"Switch between the HD texture pack and the original textures";
 	}
 	{
 		MetaMapRec *map = getMetaMapRec(GameMessage::MSG_META_ALT_CAMERA_ROTATE_LEFT);

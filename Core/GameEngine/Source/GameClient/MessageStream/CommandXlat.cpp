@@ -53,6 +53,8 @@
 #include "Common/GameLOD.h"
 
 #include "GameClient/InGameUI.h"
+#include "GameClient/Display.h"
+#include "Common/OptionPreferences.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/DebugDisplay.h"
 #include "GameClient/Drawable.h"
@@ -3411,6 +3413,24 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			{
 				disp = DESTROY_MESSAGE;
 			}
+			break;
+		}
+
+		//-----------------------------------------------------------------------------------------
+		// Remaster @feature Switch between the HD texture pack and the original textures, and remember it.
+		case GameMessage::MSG_META_TOGGLE_HD_TEXTURES:
+		{
+			if (TheDisplay && TheGlobalData)
+			{
+				const Bool on = !TheGlobalData->m_useHDTextures;
+				TheDisplay->setUseHDTextures( on );
+				OptionPreferences pref;
+				pref["HDTextures"] = on ? "yes" : "no";
+				pref.write();
+				if (TheInGameUI)
+					TheInGameUI->message( UnicodeString( on ? L"HD textures on" : L"Original textures" ) );
+			}
+			disp = DESTROY_MESSAGE;
 			break;
 		}
 

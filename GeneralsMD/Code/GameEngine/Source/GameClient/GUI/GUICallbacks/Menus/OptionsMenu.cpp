@@ -876,6 +876,8 @@ static void saveOptions()
 	if (buttonTextures)
 	{
 		(*pref)["HDTextures"] = texturesHD ? "yes" : "no";
+		if (TheDisplay && texturesHD != TheGlobalData->m_useHDTextures)
+			TheDisplay->setUseHDTextures( texturesHD );	// switches straight away
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1882,7 +1884,7 @@ static void initRendererButton()
 }
 
 // Remaster @feature HD textures selector: an HD/Original button right of the detail box, written to
-// Options.ini as HDTextures and applied the next time the game starts.
+// Options.ini as HDTextures and applied straight away.
 static void updateTexturesButton()
 {
 	if (buttonTextures)
@@ -1891,9 +1893,9 @@ static void updateTexturesButton()
 
 static void initTexturesButton()
 {
-	texturesHD = pref ? pref->getUseHDTextures() : TRUE;
+	texturesHD = TheGlobalData->m_useHDTextures;
 	buttonTextures = makeComboSideButton( comboBoxDetail, L"Textures",
-		L"HD uses the HD texture pack when it is installed, Original the game's own textures. Applies the next time the game starts." );
+		L"HD uses the HD texture pack when it is installed, Original the game's own textures. Ctrl+Shift+H switches while playing." );
 	updateTexturesButton();
 }
 

@@ -1074,7 +1074,7 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 	else
 	{
 		// Remaster @feature HD terrain: with 128 pixel tiles the HD copy is used when there is one.
-		if (TILE_PIXEL_EXTENT != ORIGINAL_TILE_PIXEL_EXTENT)
+		if (TILE_PIXEL_EXTENT != ORIGINAL_TILE_PIXEL_EXTENT && TheGlobalData->m_useHDTextures)
 		{
 			snprintf( texturePath, ARRAY_SIZE(texturePath), "%s%s%s", HD_TEXTURES_DIR_PATH, TERRAIN_TGA_DIR_PATH, terrain->getTexture().str() );
 			theFile = TheFileSystem->openFile( texturePath, File::READ|File::BINARY);
@@ -1106,6 +1106,23 @@ void WorldHeightMap::readTexClass(TXTextureClass *texClass, TileData **tileData)
 		}
 		theFile->close();
 	}
+}
+
+/** Remaster @feature Re-read the tiles of every texture class into the tiles already loaded (the tile
+size does not change) and copy them into the terrain textures again. */
+void WorldHeightMap::reloadTerrainTiles()
+{
+	Int i;
+	for (i=0; i<m_numTextureClasses; i++) {
+		readTexClass(&m_textureClasses[i], m_sourceTiles);
+	}
+	for (i=0; i<m_numEdgeTextureClasses; i++) {
+		readTexClass(&m_edgeTextureClasses[i], m_edgeTiles);
+	}
+	if (m_terrainTex)
+		m_terrainTex->update(this);
+	if (m_alphaEdgeTex)
+		m_alphaEdgeTex->update(this);
 }
 
 /**
