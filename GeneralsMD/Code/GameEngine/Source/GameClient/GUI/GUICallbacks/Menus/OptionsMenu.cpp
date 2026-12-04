@@ -119,6 +119,8 @@ static GameWindow *		buttonRenderer		= nullptr; // Remaster @feature Renderer se
 static Bool						rendererModern		= TRUE;
 static GameWindow *		buttonTextures		= nullptr; // Remaster @feature HD textures selector, made in code
 static Bool						texturesHD			= TRUE;
+static GameWindow *		buttonMovies		= nullptr; // Remaster @feature HD cutscenes selector, made in code
+static Bool						moviesHD			= TRUE;
 
 static NameKeyType		sliderScrollSpeedID	= NAMEKEY_INVALID;
 static GameWindow *		sliderScrollSpeed		= nullptr;
@@ -240,6 +242,9 @@ static void setDefaults()
 	texturesHD = TRUE;
 	if (buttonTextures)
 		GadgetButtonSetText( buttonTextures, UnicodeString( L"HD" ) );
+	moviesHD = TRUE;
+	if (buttonMovies)
+		GadgetButtonSetText( buttonMovies, UnicodeString( L"HD" ) );
 
 	//-------------------------------------------------------------------------------------------------
 	// provider type
@@ -878,6 +883,11 @@ static void saveOptions()
 		(*pref)["HDTextures"] = texturesHD ? "yes" : "no";
 		if (TheDisplay && texturesHD != TheGlobalData->m_useHDTextures)
 			TheDisplay->setUseHDTextures( texturesHD );	// switches straight away
+	}
+	if (buttonMovies)
+	{
+		(*pref)["HDMovies"] = moviesHD ? "yes" : "no";
+		TheWritableGlobalData->m_useHDMovies = moviesHD;	// used by the next movie that opens
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1899,6 +1909,22 @@ static void initTexturesButton()
 	updateTexturesButton();
 }
 
+// Remaster @feature HD cutscenes selector: an HD/Original button right of the anti-aliasing box, written to
+// Options.ini as HDMovies and used by the next cutscene that plays.
+static void updateMoviesButton()
+{
+	if (buttonMovies)
+		GadgetButtonSetText( buttonMovies, UnicodeString( moviesHD ? L"HD" : L"Original" ) );
+}
+
+static void initMoviesButton()
+{
+	moviesHD = TheGlobalData->m_useHDMovies;
+	buttonMovies = makeComboSideButton( comboBoxAntiAliasing, L"Cutscenes",
+		L"HD plays the upscaled cutscenes when they are installed, Original the game's own." );
+	updateMoviesButton();
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Initialize the options menu */
 //-------------------------------------------------------------------------------------------------
@@ -2034,6 +2060,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	initHotkeysPanel();
 	initRendererButton();
 	initTexturesButton();
+	initMoviesButton();
 
 	// Choose an IP address, then initialize the IP combo box
 	UnsignedInt selectedIP = pref->getLANIPAddress();
@@ -2569,6 +2596,11 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				texturesHD = !texturesHD;
 				updateTexturesButton();
+			}
+			else if (control != nullptr && control == buttonMovies)
+			{
+				moviesHD = !moviesHD;
+				updateMoviesButton();
 			}
 			else if( controlID == buttonBack )
 			{

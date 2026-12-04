@@ -1016,3 +1016,15 @@ Bool OptionPreferences::getUseHDTextures() const
 	return stricmp(it->second.str(), "no") != 0 && stricmp(it->second.str(), "off") != 0
 		&& stricmp(it->second.str(), "0") != 0;
 }
+
+// Remaster @feature HDMovies = yes (the default) plays the HD cutscenes in the game's HDMovies folder
+// when they are installed; no plays the original ones. Read each time a movie opens.
+Bool OptionPreferences::getUseHDMovies() const
+{
+	OptionPreferences::const_iterator it = find("HDMovies");
+	if (it == end())
+		return TRUE;
+
+	return stricmp(it->second.str(), "no") != 0 && stricmp(it->second.str(), "off") != 0
+		&& stricmp(it->second.str(), "0") != 0;
+}

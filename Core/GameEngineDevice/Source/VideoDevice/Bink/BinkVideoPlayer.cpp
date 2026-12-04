@@ -49,6 +49,7 @@
 #include "Common/AudioAffect.h"
 #include "Common/GameAudio.h"
 #include "Common/GameMemory.h"
+#include "Common/FileSystem.h"
 #include "Common/GlobalData.h"
 #include "Common/Registry.h"
 #include "BinkLoader.h"
@@ -254,6 +255,26 @@ VideoStreamInterface*	BinkVideoPlayer::open( AsciiString movieTitle )
 	const Video* pVideo = getVideo(movieTitle);
 	if (pVideo) {
 		DEBUG_LOG(("BinkVideoPlayer::createStream() - About to open bink file"));
+
+		// Remaster @feature HD cutscenes: with HDMovies on, an upscaled copy in the game's HDMovies folder
+		// (same Data\<language>\Movies or Data\Movies layout) is played ahead of the original. These files
+		// are several times larger, so they stream from disk instead of being preloaded whole.
+		if (TheGlobalData->m_useHDMovies)
+		{
+			char hdFilePath[ _MAX_PATH ];
+			snprintf( hdFilePath, ARRAY_SIZE(hdFilePath), "%s" VIDEO_LANG_PATH_FORMAT, HD_MOVIES_DIR_PATH, GetRegistryLanguage().str(), pVideo->m_filename.str(), VIDEO_EXT );
+			HBINK handle = BinkOpen( hdFilePath, 0 );
+			if (!handle)
+			{
+				snprintf( hdFilePath, ARRAY_SIZE(hdFilePath), "%s%s\\%s.%s", HD_MOVIES_DIR_PATH, VIDEO_PATH, pVideo->m_filename.str(), VIDEO_EXT );
+				handle = BinkOpen( hdFilePath, 0 );
+			}
+			if (handle)
+			{
+				DEBUG_LOG(("BinkVideoPlayer::open() - playing HD movie %s", hdFilePath));
+				return createStream( handle );
+			}
+		}
 
 		if (TheGlobalData->m_modDir.isNotEmpty())
 		{

@@ -149,4 +149,5 @@ public:
 	Bool getHudScalingCentered() const;
 	Bool getUseModernRenderer() const;
 	Bool getUseHDTextures() const;
+	Bool getUseHDMovies() const;
 };
