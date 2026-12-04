@@ -121,6 +121,7 @@ static GameWindow *		buttonTextures		= nullptr; // Remaster @feature HD textures
 static Bool						texturesHD			= TRUE;
 static GameWindow *		buttonMovies		= nullptr; // Remaster @feature HD cutscenes selector, made in code
 static Bool						moviesHD			= TRUE;
+static void updateHDContentButton();	// Remaster @feature HD Content page, below
 
 static NameKeyType		sliderScrollSpeedID	= NAMEKEY_INVALID;
 static GameWindow *		sliderScrollSpeed		= nullptr;
@@ -245,6 +246,7 @@ static void setDefaults()
 	moviesHD = TRUE;
 	if (buttonMovies)
 		GadgetButtonSetText( buttonMovies, UnicodeString( L"HD" ) );
+	updateHDContentButton();
 
 	//-------------------------------------------------------------------------------------------------
 	// provider type
@@ -1152,11 +1154,11 @@ static UnsignedInt visibleStatus( GameWindow *source )
 	return source->winGetStatus() & ~WIN_STATUS_HIDDEN;
 }
 
-static GameWindow *makeHotkeysButton( GameWindow *source, Int x, Int y, Int width, Int height, const wchar_t *text )
+static GameWindow *makeHotkeysButton( GameWindow *source, Int x, Int y, Int width, Int height, const wchar_t *text, GameWindow *parent = nullptr )
 {
 	WinInstanceData instData;
 	initInstanceDataFrom( instData, source, visibleStatus( source ) );
-	GameWindow *button = TheWindowManager->gogoGadgetPushButton( hotkeysPanel, visibleStatus( source ),
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton( parent ? parent : hotkeysPanel, visibleStatus( source ),
 		x, y, width, height, &instData, source->winGetFont(), FALSE );
 	if (button)
 	{
@@ -1166,7 +1168,7 @@ static GameWindow *makeHotkeysButton( GameWindow *source, Int x, Int y, Int widt
 	return button;
 }
 
-static GameWindow *makeHotkeysText( GameWindow *source, Int x, Int y, Int width, Int height )
+static GameWindow *makeHotkeysText( GameWindow *source, Int x, Int y, Int width, Int height, GameWindow *parent = nullptr )
 {
 	WinInstanceData instData;
 	initInstanceDataFrom( instData, source, visibleStatus( source ) );
@@ -1179,7 +1181,7 @@ static GameWindow *makeHotkeysText( GameWindow *source, Int x, Int y, Int width,
 		textData.leftMargin = srcText->leftMargin;
 		textData.topMargin = srcText->topMargin;
 	}
-	GameWindow *text = TheWindowManager->gogoGadgetStaticText( hotkeysPanel, visibleStatus( source ),
+	GameWindow *text = TheWindowManager->gogoGadgetStaticText( parent ? parent : hotkeysPanel, visibleStatus( source ),
 		x, y, width, height, &instData, &textData, source->winGetFont(), FALSE );
 	if (text)
 		text->winSetFont( source->winGetFont() );
@@ -1893,35 +1895,209 @@ static void initRendererButton()
 	updateRendererButton();
 }
 
-// Remaster @feature HD textures selector: an HD/Original button right of the detail box, written to
-// Options.ini as HDTextures and applied straight away.
+//-------------------------------------------------------------------------------------------------
+// Remaster @feature HD Content page. One "HD Content" button right of the detail box opens a page,
+// made in code with the look of the advanced display panel, that holds every HD/Original switch:
+// textures (Options.ini HDTextures, applied straight away) and cutscenes (HDMovies, used by the next
+// cutscene that plays). The choices are saved with the rest of the options when Accept is pressed.
+// New HD switches get a row here.
+//-------------------------------------------------------------------------------------------------
+static GameWindow *hdPanel = nullptr;
+static GameWindow *hdButtonDone = nullptr;
+static GameWindow *buttonHDContent = nullptr;	// on the Options menu, opens the page
+static GameWindow *hdTexturesNote = nullptr;
+static GameWindow *hdMoviesNote = nullptr;
+static Int hdPanelWidth = HOTKEYS_LAYOUT_WIDTH;
+static Int hdPanelHeight = HOTKEYS_LAYOUT_HEIGHT;
+
+static Int hdX( Int v ) { return v * hdPanelWidth / HOTKEYS_LAYOUT_WIDTH; }
+static Int hdY( Int v ) { return v * hdPanelHeight / HOTKEYS_LAYOUT_HEIGHT; }
+
+static Bool isHDFolderInstalled( const char *folder )
+{
+	const DWORD attributes = GetFileAttributesA( folder );
+	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+static void updateHDNote( GameWindow *note, Bool hd, const char *folder, const wchar_t *what )
+{
+	if (note == nullptr)
+		return;
+	UnicodeString text;
+	if (!isHDFolderInstalled( folder ))
+		text.format( L"The HD %ls are not installed, so the originals are used.", what );
+	else if (hd)
+		text.format( L"Using the HD %ls.", what );
+	else
+		text.format( L"Using the game's original %ls.", what );
+	GadgetStaticTextSetText( note, text );
+}
+
+static void updateHDContentButton()
+{
+	if (buttonHDContent)
+	{
+		const wchar_t *summary = (texturesHD && moviesHD) ? L"HD" : (!texturesHD && !moviesHD) ? L"Original" : L"Mixed";
+		GadgetButtonSetText( buttonHDContent, UnicodeString( summary ) );
+	}
+}
+
 static void updateTexturesButton()
 {
 	if (buttonTextures)
 		GadgetButtonSetText( buttonTextures, UnicodeString( texturesHD ? L"HD" : L"Original" ) );
+	updateHDNote( hdTexturesNote, texturesHD, "HDTextures", L"textures" );
+	updateHDContentButton();
 }
 
-static void initTexturesButton()
-{
-	texturesHD = TheGlobalData->m_useHDTextures;
-	buttonTextures = makeComboSideButton( comboBoxDetail, L"Textures",
-		L"HD uses the HD texture pack when it is installed, Original the game's own textures. Ctrl+Shift+H switches while playing." );
-	updateTexturesButton();
-}
-
-// Remaster @feature HD cutscenes selector: an HD/Original button right of the anti-aliasing box, written to
-// Options.ini as HDMovies and used by the next cutscene that plays.
 static void updateMoviesButton()
 {
 	if (buttonMovies)
 		GadgetButtonSetText( buttonMovies, UnicodeString( moviesHD ? L"HD" : L"Original" ) );
+	updateHDNote( hdMoviesNote, moviesHD, "HDMovies", L"cutscenes" );
+	updateHDContentButton();
 }
 
-static void initMoviesButton()
+static void closeHDPanel()
 {
+	if (hdPanel == nullptr)
+		return;
+	TheWindowManager->winUnsetModal( hdPanel );
+	hdPanel->winHide( TRUE );
+	TheWindowManager->winSetFocus( hdPanel->winGetParent() );
+}
+
+static void showHDPanel()
+{
+	if (hdPanel == nullptr)
+		return;
+	updateTexturesButton();
+	updateMoviesButton();
+	hdPanel->winHide( FALSE );
+	hdPanel->winBringToTop();
+	TheWindowManager->winSetModal( hdPanel );
+	TheWindowManager->winSetFocus( hdPanel );
+}
+
+static WindowMsgHandledType HDPanelInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
+{
+	if (msg == GWM_CHAR && (UnsignedByte)mData1 == KEY_ESC && BitIsSet( mData2, KEY_STATE_UP ))
+	{
+		closeHDPanel();
+		return MSG_HANDLED;
+	}
+	return MSG_IGNORED;
+}
+
+static WindowMsgHandledType HDPanelSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
+{
+	switch (msg)
+	{
+		case GWM_INPUT_FOCUS:
+			if (mData1 == TRUE)
+				*(Bool *)mData2 = TRUE;
+			return MSG_HANDLED;
+
+		case GBM_SELECTED:
+		{
+			GameWindow *control = (GameWindow *)mData1;
+			if (control == hdButtonDone)
+			{
+				closeHDPanel();
+				return MSG_HANDLED;
+			}
+			if (control == buttonTextures)
+			{
+				texturesHD = !texturesHD;
+				updateTexturesButton();
+			}
+			else if (control == buttonMovies)
+			{
+				moviesHD = !moviesHD;
+				updateMoviesButton();
+			}
+			TheWindowManager->winSetFocus( hdPanel );
+			return MSG_HANDLED;
+		}
+	}
+	return MSG_IGNORED;
+}
+
+/// One row of the page: a name on the left, an HD/Original button on the right, a note under them.
+static GameWindow *makeHDRow( GameWindow *sourceLabel, GameWindow *sourceButton, Int y, const wchar_t *name,
+	const wchar_t *tooltip, GameWindow **note )
+{
+	if (GameWindow *label = makeHotkeysText( sourceLabel, hdX( 20 ), hdY( y ), hdX( 280 ), hdY( 30 ), hdPanel ))
+		GadgetStaticTextSetText( label, UnicodeString( name ) );
+	GameWindow *button = makeHotkeysButton( sourceButton, hdX( 313 ), hdY( y ), hdX( 152 ), hdY( 30 ), L"HD", hdPanel );
+	if (button)
+		button->winSetTooltip( UnicodeString( tooltip ) );
+	*note = makeHotkeysText( sourceLabel, hdX( 20 ), hdY( y + 34 ), hdX( 445 ), hdY( 26 ), hdPanel );
+	return button;
+}
+
+static void initHDContentPanel()
+{
+	hdPanel = hdButtonDone = buttonHDContent = hdTexturesNote = hdMoviesNote = nullptr;
+	buttonTextures = buttonMovies = nullptr;
+	texturesHD = TheGlobalData->m_useHDTextures;
 	moviesHD = TheGlobalData->m_useHDMovies;
-	buttonMovies = makeComboSideButton( comboBoxAntiAliasing, L"Cutscenes",
-		L"HD plays the upscaled cutscenes when they are installed, Original the game's own." );
+
+	GameWindow *sourcePanel = WinAdvancedDisplay;
+	GameWindow *sourceButton = ButtonAdvancedAccept;
+	GameWindow *sourceTitle = findPanelTitle( sourcePanel );
+	GameWindow *sourceLabel = comboBoxDetail ? findLabelAbove( comboBoxDetail ) : nullptr;
+	if (sourceLabel == nullptr)
+		sourceLabel = sourceTitle;
+	if (sourcePanel == nullptr || sourceButton == nullptr || sourceTitle == nullptr)
+		return;
+
+	Int panelX, panelY;
+	sourcePanel->winGetPosition( &panelX, &panelY );
+	sourcePanel->winGetSize( &hdPanelWidth, &hdPanelHeight );
+
+	WinInstanceData panelData;
+	initInstanceDataFrom( panelData, sourcePanel, visibleStatus( sourcePanel ) | WIN_STATUS_HIDDEN );
+	hdPanel = TheWindowManager->winCreate( sourcePanel->winGetParent(), visibleStatus( sourcePanel ) | WIN_STATUS_HIDDEN,
+		panelX, panelY, hdPanelWidth, hdPanelHeight, HDPanelSystem, &panelData );
+	if (hdPanel == nullptr)
+		return;
+	hdPanel->winSetDrawFunc( sourcePanel->winGetDrawFunc() );
+	hdPanel->winSetInputFunc( HDPanelInput );
+
+	if (GameWindow *title = makeHotkeysText( sourceTitle, hdX( 11 ), hdY( 6 ), hdX( 463 ), hdY( 28 ), hdPanel ))
+		GadgetStaticTextSetText( title, UnicodeString( L"HD Content" ) );
+	if (GameWindow *sourceLine = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:AdvanceOptionsLine" ) ))
+	{
+		WinInstanceData lineData;
+		initInstanceDataFrom( lineData, sourceLine, visibleStatus( sourceLine ) );
+		Int lineW, lineH;
+		sourceLine->winGetSize( &lineW, &lineH );
+		if (GameWindow *line = TheWindowManager->winCreate( hdPanel, visibleStatus( sourceLine ),
+			0, hdY( 37 ), hdPanelWidth, lineH > 0 ? lineH : 1, nullptr, &lineData ))
+			line->winSetDrawFunc( sourceLine->winGetDrawFunc() );
+	}
+
+	buttonTextures = makeHDRow( sourceLabel, sourceButton, 56, L"Textures",
+		L"HD uses the HD texture pack, Original the game's own textures. Ctrl+Shift+H switches while playing.", &hdTexturesNote );
+	buttonMovies = makeHDRow( sourceLabel, sourceButton, 126, L"Cutscenes",
+		L"HD plays the upscaled campaign cutscenes, Original the game's own.", &hdMoviesNote );
+
+	if (GameWindow *hint = makeHotkeysText( sourceLabel, hdX( 20 ), hdY( 418 ), hdX( 445 ), hdY( 26 ), hdPanel ))
+		GadgetStaticTextSetText( hint, UnicodeString( L"Press Accept in Options to keep these choices." ) );
+	hdButtonDone = makeHotkeysButton( sourceButton, hdX( 364 ), hdY( 453 ), hdX( 112 ), hdY( 32 ), L"Back", hdPanel );
+
+	if (buttonTextures == nullptr || buttonMovies == nullptr || hdButtonDone == nullptr)
+	{
+		TheWindowManager->winDestroy( hdPanel );
+		hdPanel = nullptr;
+		buttonTextures = buttonMovies = nullptr;
+		return;
+	}
+
+	buttonHDContent = makeComboSideButton( comboBoxDetail, L"HD Content",
+		L"Switch between the HD and original textures and cutscenes." );
+	updateTexturesButton();
 	updateMoviesButton();
 }
 
@@ -2059,8 +2235,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	initCheckCenteredHud();
 	initHotkeysPanel();
 	initRendererButton();
-	initTexturesButton();
-	initMoviesButton();
+	initHDContentPanel();
 
 	// Choose an IP address, then initialize the IP combo box
 	UnsignedInt selectedIP = pref->getLANIPAddress();
@@ -2592,15 +2767,9 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 				rendererModern = !rendererModern;
 				updateRendererButton();
 			}
-			else if (control != nullptr && control == buttonTextures)
+			else if (control != nullptr && control == buttonHDContent)
 			{
-				texturesHD = !texturesHD;
-				updateTexturesButton();
-			}
-			else if (control != nullptr && control == buttonMovies)
-			{
-				moviesHD = !moviesHD;
-				updateMoviesButton();
+				showHDPanel();
 			}
 			else if( controlID == buttonBack )
 			{
