@@ -2890,11 +2890,18 @@ void MilesAudioManager::initSamplePools()
 		return;
 	}
 
-	m_availableSamples.reserve(getAudioSettings()->m_sampleCount2D);
-	m_available3DSamples.reserve(getAudioSettings()->m_sampleCount3D);
+	// Remaster @feature More sounds at once. The 2003 settings (AudioSettings.ini) allow 25 world sounds
+	// and 4 interface sounds at a time, so in big battles new sounds are cut or older ones stopped.
+	// Ask for at least 48 world and 8 interface sounds; with the 3 streams that stays inside Miles'
+	// default 64 mixer channels. If the driver gives fewer, the loops keep what they got.
+	const Int sampleCount2D = getAudioSettings()->m_sampleCount2D > 8 ? getAudioSettings()->m_sampleCount2D : 8;
+	const Int sampleCount3D = getAudioSettings()->m_sampleCount3D > 48 ? getAudioSettings()->m_sampleCount3D : 48;
+
+	m_availableSamples.reserve(sampleCount2D);
+	m_available3DSamples.reserve(sampleCount3D);
 
 	int i = 0;
-	for (i = 0; i < getAudioSettings()->m_sampleCount2D; ++i) {
+	for (i = 0; i < sampleCount2D; ++i) {
 		HSAMPLE sample = AIL_allocate_sample_handle(m_digitalHandle);
 		DEBUG_ASSERTCRASH(sample, ("Couldn't get %d 2D samples", i + 1));
 		if (sample) {
@@ -2905,7 +2912,7 @@ void MilesAudioManager::initSamplePools()
 		}
 	}
 
-	for (i = 0; i < getAudioSettings()->m_sampleCount3D; ++i) {
+	for (i = 0; i < sampleCount3D; ++i) {
 		H3DSAMPLE sample = AIL_allocate_3D_sample_handle(m_provider3D[m_selectedProvider].id);
 		DEBUG_ASSERTCRASH(sample, ("Couldn't get %d 3D samples", i + 1));
 		if (sample) {
